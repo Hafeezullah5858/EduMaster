@@ -35,7 +35,8 @@
     "test:admin-route-ids": "python3 ../../scripts/tests/check-admin-route-ids.py",
     "test:timetable-concurrency": "python3 ../../scripts/tests/check-timetable-concurrency.py",
     "test:academic-school-context": "python3 ../../scripts/tests/check-academic-school-context.py",
-    "test:fee-payment-concurrency": "python3 ../../scripts/tests/check-fee-payment-concurrency.py"
+    "test:fee-payment-concurrency": "python3 ../../scripts/tests/check-fee-payment-concurrency.py",
+    "test:admissions-ui": "python3 ../../scripts/tests/check-admissions-ui.py"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",
