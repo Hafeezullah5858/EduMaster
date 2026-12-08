@@ -9,9 +9,11 @@ export class AccountingService {
   listAccounts(schoolId: string) {
     return this.prisma.accountingAccount.findMany({ where: { schoolId }, orderBy: [{ accountType: 'asc' }, { code: 'asc' }] });
   }
-  async createAccount(schoolId: string, dto: CreateAccountDto) {
+  async createAccount(schoolId: string, actorUserId: string, dto: CreateAccountDto) {
     try {
-      return await this.prisma.accountingAccount.create({ data: { schoolId, code: dto.code.trim().toUpperCase(), name: dto.name.trim(), accountType: dto.accountType as any } });
+      const account = await this.prisma.accountingAccount.create({ data: { schoolId, code: dto.code.trim().toUpperCase(), name: dto.name.trim(), accountType: dto.accountType as any } });
+      await this.prisma.platformAuditLog.create({ data: { actorUserId, action: 'accounting.account.created', entityType: 'accounting_account', entityId: account.id, metadata: { schoolId, code: account.code, accountType: account.accountType } } });
+      return account;
     } catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Account code already exists in this school'); throw e; }
   }
   async createJournalEntry(schoolId: string, actorUserId: string, dto: CreateJournalEntryDto) {
