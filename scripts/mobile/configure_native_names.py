@@ -1,13 +1,14 @@
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
-manifest = root / "android/app/src/main/AndroidManifest.xml"
+mobile = root / "apps/mobile"
+manifest = mobile / "android/app/src/main/AndroidManifest.xml"
 if manifest.exists():
     text = manifest.read_text()
     text = text.replace('android:label="edumaster"', 'android:label="EduMaster"')
     manifest.write_text(text)
 
-info = root / "ios/Runner/Info.plist"
+info = mobile / "ios/Runner/Info.plist"
 if info.exists():
     text = info.read_text()
     if "<key>CFBundleDisplayName</key>" in text:
