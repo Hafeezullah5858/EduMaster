@@ -56,11 +56,11 @@
 - Staff accounts now have a five-failure/15-minute lockout, last-login tracking and audited Super Admin unlock control. Super Admin can issue one-time password reset tokens; the public reset flow hashes passwords, atomically consumes tokens and invalidates old staff JWTs through token-version checks. Authenticator-app TOTP MFA is implemented for staff accounts, with encrypted secrets and one-time recovery codes. Remaining security work: email/phone verification, edge IP/device rate limiting and mobile portal device inventory. Staff sessions now have persistent records, device/browser labels, expiry and individual/all-session revocation. Super Admin can inspect and revoke staff sessions. Portal access-code reissue/revocation now invalidates all prior sessions for that portal account.
 - Full staff/teacher, parent and student identity lifecycle and role-specific dashboards.
 - Complete homework administration/grading UI, generated report cards/transcripts and advanced result analytics; the current Academic Admin UI supports exam creation and individual result entry.
-- HR/payroll and complete accounting/ledger modules are not yet implemented. Transport management is implemented in the School Admin web/API scope; parent/student transport views and driver/mobile workflows remain outstanding.
-- Student assignment submission, parent messaging, push notifications, offline synchronization and store-ready Android/iOS packaging.
+- HR employee records, staff attendance/leave, payroll runs/items and manual payroll payments are now implemented in the School Admin web/API scope; accounting chart-of-accounts, balanced journal entries, trial balance and ledger APIs/UI are also present. These features have static regression coverage and successful API/web build evidence, but still require real PostgreSQL execution and end-to-end finance/payroll verification. Transport management is implemented in School Admin web/API; parent/student transport views and driver/mobile workflows remain outstanding.
+- Text-based student homework submission, teacher review/grading, parent-teacher messaging, role-targeted announcements, database-backed in-app notifications and limited offline queues for Student homework / Teacher attendance are implemented in source. File/attachment submission, learning-material downloads, offline retry/conflict resolution and manual queue recovery remain outstanding. External SMS/WhatsApp/push delivery is intentionally excluded; notifications are in-app only.
 - Online payment gateway integration is intentionally excluded; payments are manually recorded. External payment processor webhooks/refunds/settlement are therefore not part of the agreed scope.
 - PostgreSQL row-level security, external WORM audit log shipping/retention, edge IP/device rate limiting and independent security review. Audit rows are append-only via a PostgreSQL trigger, but database superusers can still bypass that protection.
-- Automated unit/integration/E2E tests, live tenant-isolation tests, PostgreSQL migration execution and runtime smoke tests remain outstanding. Static regression scripts, dependency installation, Next.js build, Prisma Client generation and NestJS TypeScript build have passed in GitHub Actions for the feature branch.
+- Automated API unit/integration/E2E coverage, live tenant-isolation tests, PostgreSQL migration execution and runtime smoke tests remain outstanding. The development branch contains 53 Python static regression scripts; Next.js build, Prisma Client generation, NestJS TypeScript build, Flutter analysis/tests and Android/iOS debug builds have passed on recent CI revisions, but the latest complete static-suite run exposed stale/broken assertions and is being repaired. Treat static checks as source checks, not runtime proof.
 - Production deployment, domain/TLS, managed database, backup/restore drills, monitoring, CI/CD, privacy/terms and Android/iOS signing/store release.
 
 
@@ -357,3 +357,26 @@ Authentication event audit and Super Admin monitoring UI/API are now included. N
 - School Admin dashboard now loads attendance and leave lists and supports marking attendance and reviewing leave requests.
 - Regression suite added for HR attendance and leave. Full CI for this latest revision is pending; prior revision 48076090582 passed admin regressions, web build, API/Prisma build, Flutter tests and Android debug build. Its iOS debug build was still running at last check.
 - No production PostgreSQL migration was applied; migration runtime and DB-backed integration tests remain release blockers.
+
+
+## Repository audit — 2026-12-08
+
+### Inventory on `edumaster-admin-upgrade`
+- 452 tracked paths in the recursive Git tree at the time of audit.
+- 21 NestJS API module directories.
+- 51 Prisma data models and 33 SQL migration folders.
+- 53 Python static regression scripts, plus the shell runner.
+- Separate Flutter entry points and native build schemes/flavors for Teacher, Student and Parent.
+
+### Current delivery assessment
+- Super Admin: broad control-plane workflows are implemented in API and web source; still needs role-by-role runtime/E2E verification, operational monitoring validation and security review.
+- School Admin: major academic, admission, fee, homework, library, transport, HR/payroll, accounting, announcement and reporting workflows are present in source. Remaining work is integration verification, edge cases, permissions and usability hardening.
+- Teacher / Student / Parent: core role portals and APIs exist, including code-based login, learning, attendance, homework, messaging, announcements and notifications. Remaining work includes attachments/material downloads, profile/settings completeness, offline recovery UX and comprehensive real-device E2E.
+- Backend / database: Prisma schema and migration files are extensive, but the full chain has not been applied to a disposable PostgreSQL database in this workspace. This is a release blocker; never apply unverified migrations to a live database.
+- Delivery / infrastructure: Docker, Caddy, environment templates and backup/restore helpers exist. The repository has no connected production domain, server, database credentials, app-signing credentials or store accounts.
+
+### Repository governance issue
+The GitHub default branch is `main`, while the full source implementation and active CI work are on `edumaster-admin-upgrade`. At audit time, the development branch was 340 commits ahead of `main` and no pull request connected them. The default branch therefore does not yet represent the current source snapshot. Promote the tested branch through a reviewed pull request after all CI gates pass; do not silently deploy from the archive-only default branch.
+
+### Release recommendation
+Do not call this 100% complete or production-ready yet. First achieve a green full CI run; then validate migrations and tenant isolation on disposable PostgreSQL; add API integration/E2E tests; finish offline/file workflows; run security, backup/restore and load checks; and finally prepare signed mobile releases and owner-controlled production configuration.
