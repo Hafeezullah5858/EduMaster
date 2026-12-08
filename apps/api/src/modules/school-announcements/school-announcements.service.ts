@@ -43,7 +43,7 @@ export class SchoolAnnouncementsService {
       audience=[{audience:'ALL'},{audience:'TEACHERS'},...(classIds.length?[{audience:'CLASS',classId:{in:classIds}}]:[])];
     }else if(role==='parent'){
       if(!account.guardianId)throw new NotFoundException('Parent profile is not linked');
-      const links=await this.prisma.studentGuardian.findMany({where:{schoolId,guardianId:account.guardianId,student:{schoolId,isActive:true}},select:{student:{select:{classId:true}}}});
+      const links=await this.prisma.studentGuardian.findMany({where:{guardianId:account.guardianId,student:{schoolId,isActive:true}},select:{student:{select:{classId:true}}}});
       const classIds=[...new Set(links.map(x=>x.student.classId).filter((x):x is string=>!!x))];
       audience=[{audience:'ALL'},{audience:'PARENTS'},...(classIds.length?[{audience:'CLASS',classId:{in:classIds}}]:[])];
     }else throw new NotFoundException('Unsupported portal role');
