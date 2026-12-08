@@ -47,7 +47,9 @@ export class HrPayrollService {
       const run = await tx.payrollRun.findFirst({ where: { id: runId, schoolId }, select: { id: true, status: true } });
       if (!run) throw new NotFoundException('Payroll run not found in this school');
       if (run.status !== 'DRAFT') throw new ConflictException('Only draft payroll runs can be finalized');
-      const updated = await tx.payrollRun.update({ where: { id: runId }, data: { status: 'FINALIZED', finalizedAt: new Date() } });
+      const changed = await tx.payrollRun.updateMany({ where: { id: runId, schoolId, status: 'DRAFT' }, data: { status: 'FINALIZED', finalizedAt: new Date() } });
+      if (!changed.count) throw new ConflictException('Payroll run was finalized by another request; refresh the payroll list');
+      const updated = await tx.payrollRun.findUniqueOrThrow({ where: { id: runId } });
       await tx.platformAuditLog.create({ data: { actorUserId, action: 'payroll.run.finalized', entityType: 'payroll_run', entityId: runId, metadata: { schoolId } } });
       return updated;
     });
