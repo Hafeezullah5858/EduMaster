@@ -76,7 +76,7 @@ checks = {
     "baseline creates all 11 core tables": base_tables <= set(re.findall(r'CREATE\s+TABLE\s+"([^\"]+)"', baseline_sql, re.I)),
     "baseline scalar columns match core Prisma models": base_field_coverage,
     "school subscription tenant foreign key is added only by its later migration": '"school_subscriptions_schoolId_fkey"' not in baseline_sql and all_sql.count('ADD CONSTRAINT "school_subscriptions_schoolId_fkey"') == 1,
-    "all 37 Prisma model tables are present after additive migrations": mapped_tables == (created_tables - dropped_tables),
+    "all 49 Prisma model tables are present after additive migrations": mapped_tables == (created_tables - dropped_tables),
     "all nine Prisma enums are created exactly once": enum_names == created_enums and all(len(re.findall(r'CREATE\s+TYPE\s+"' + re.escape(e) + r'"\s+AS\s+ENUM', all_sql, re.I)) == 1 for e in enum_names),
     "preflight checks all core baseline tables": all(f'"{table}"' in preflight for table in base_tables),
     "preflight fails fast when prerequisites are missing": "RAISE EXCEPTION" in preflight,
