@@ -153,13 +153,14 @@ export class PortalService {
     return this.prisma.homeworkSubmission.findMany({ where: { schoolId, homeworkId }, orderBy: { submittedAt: 'desc' }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true, student: { select: { id: true, admissionNo: true, firstName: true, lastName: true } } } });
   }
 
-  async homeworkFeedback(accountId: string, schoolId: string, submissionId: string, feedback: string) {
+  async homeworkFeedback(accountId: string, schoolId: string, submissionId: string, feedback: string, obtainedMarks?: number) {
     const teacher = await this.requireAssignedTeacher(accountId, schoolId);
     const content = feedback.trim();
     if (!content) throw new BadRequestException('Teacher feedback cannot be empty');
-    const submission = await this.prisma.homeworkSubmission.findFirst({ where: { id: submissionId, schoolId, homework: { teacherId: teacher.id } }, select: { id: true } });
+    const submission = await this.prisma.homeworkSubmission.findFirst({ where: { id: submissionId, schoolId, homework: { teacherId: teacher.id } }, select: { id: true, homework: { select: { totalMarks: true } } } });
     if (!submission) throw new NotFoundException('Submission not found for this teacher');
-    return this.prisma.homeworkSubmission.update({ where: { id: submission.id }, data: { teacherFeedback: content, gradedAt: new Date() }, select: { id: true, teacherFeedback: true, gradedAt: true } });
+    if (obtainedMarks !== undefined && obtainedMarks > Number(submission.homework.totalMarks)) throw new BadRequestException('Obtained marks cannot exceed homework total marks');
+    return this.prisma.homeworkSubmission.update({ where: { id: submission.id }, data: { teacherFeedback: content, obtainedMarks, gradedAt: new Date() }, select: { id: true, obtainedMarks: true, teacherFeedback: true, gradedAt: true } });
   }
 
   async sendParentTeacherMessage(accountId: string, schoolId: string, role: string, dto: { studentId: string; counterpartId: string; content: string }) {
