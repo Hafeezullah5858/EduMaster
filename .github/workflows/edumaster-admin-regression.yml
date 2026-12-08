@@ -25,6 +25,7 @@ jobs:
           python scripts/tests/check-admin-route-ids.py
           python scripts/tests/check-admissions-validation.py
           python scripts/tests/check-admissions-ui.py
+          python scripts/tests/check-academic-admin-ui.py
           python scripts/tests/check-fee-payment-concurrency.py
           python scripts/tests/check-staff-guardian-ui.py
           python scripts/tests/check-timetable-concurrency.py
