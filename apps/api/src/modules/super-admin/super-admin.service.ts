@@ -47,7 +47,7 @@ export class SuperAdminService {
   }
 
   private readonly moduleCatalog = [
-    { key: 'students', label: 'Students' }, { key: 'teachers', label: 'Teachers' },
+    { key: 'students', label: 'Students' }, { key: 'admissions', label: 'Admissions' }, { key: 'teachers', label: 'Teachers' },
     { key: 'parents', label: 'Parents & Guardians' }, { key: 'attendance', label: 'Attendance' },
     { key: 'classes', label: 'Classes & Subjects' }, { key: 'timetable', label: 'Timetable' },
     { key: 'homework', label: 'Homework' }, { key: 'exams', label: 'Examinations' },
