@@ -12,6 +12,7 @@ checks = {
     'employee, payroll run and payroll item models exist': all(x in schema for x in ['model Employee {','model PayrollRun {','model PayrollItem {']),
     'payroll migration has nonnegative and period constraints': 'payroll_items_amounts_check' in migration and 'payroll_runs_period_check' in migration,
     'payroll items enforce same-school employee and run ownership': 'enforce_payroll_item_school_scope' in migration,
+    'employee and payroll tenant ownership cannot be reassigned': 'tenant_school_id_immutable' in migration and "'employees', 'payroll_runs', 'payroll_items'" in migration,
     'employee and payroll APIs require school admin scope and UUID routes': "user.schoolId?.trim()" in controller and "['school_admin','super_admin']" in controller and "new ParseUUIDPipe()" in controller,
     'payroll run validates school employees and unique employee rows': "where: { schoolId, id: { in: employeeIds }, isActive: true }" in service and 'An employee can appear only once' in service,
     'payroll finalization and manual payment are audited': 'payroll.run.finalized' in service and 'payroll.payment.recorded' in service,
