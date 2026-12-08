@@ -4,12 +4,12 @@ The Teacher, Student and Parent experiences share one Flutter codebase while hav
 
 ```bash
 flutter pub get
-flutter run -t lib/main_teacher.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
-flutter run -t lib/main_student.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
-flutter run -t lib/main_parent.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
+flutter run --flavor teacher -t lib/main_teacher.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
+flutter run --flavor student -t lib/main_student.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
+flutter run --flavor parent -t lib/main_parent.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
 ```
 
-For Android emulator development, the default API host is `http://10.0.2.2:4000/api/v1`. For a physical device, set `API_BASE_URL` to the reachable HTTPS API host. Portal login requires the school slug, role, account identifier and the individual access code issued by the school administrator.
+For Android emulator development, the default API host is `http://10.0.2.2:4000/api/v1`. For a physical device, set `API_BASE_URL` to the reachable HTTPS API host. Android flavors and iOS schemes now build separate Teacher, Student and Parent apps. Provisional identifiers are `com.edumaster.edumaster.teacher`, `com.edumaster.edumaster.student` and `com.edumaster.edumaster.parent`; confirm final identifiers before store submission. Portal login requires the school slug, role, account identifier and the individual access code issued by the school administrator.
 
 ## Current functional scope
 
@@ -26,7 +26,7 @@ For Android emulator development, the default API host is `http://10.0.2.2:4000/
 - Student and Parent UI refinements and full end-to-end verification of all role-specific workflows.
 - Student file/attachment submission and learning-material download workflows.
 - Offline conflict/retry UX and manual queue recovery for server-side validation failures (both Student homework and Teacher attendance queues are currently synced on refresh/reopen).
-- App-specific Android application IDs, iOS bundle IDs/schemes, signing, launcher assets, privacy disclosures and store release configuration.
+- Final Android application IDs/iOS bundle IDs must be confirmed; release signing, launcher branding/assets, privacy disclosures and store release configuration remain outstanding.
 - Real PostgreSQL migration and DB-backed API integration/E2E verification. No production server/domain is configured in this repository yet.
 
 CI runs Flutter dependency resolution, static analysis and widget tests alongside API/web builds and admin regression checks. Signed Android/iOS release builds and live-backend verification are required before calling these apps production-ready.
