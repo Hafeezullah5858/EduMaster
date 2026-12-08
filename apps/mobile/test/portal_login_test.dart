@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:edumaster_mobile/src/edumaster_app.dart';
 
@@ -23,3 +24,8 @@ void main() {
     expect(find.text('Parent ID'), findsOneWidget);
   });
 }
+
+  test('offline detection only treats network failures as offline', () {
+    expect(PortalApi.isNetworkError(SocketException('offline')), isTrue);
+    expect(PortalApi.isNetworkError(const PortalApiException(403, 'Module disabled')), isFalse);
+  });
