@@ -27,7 +27,7 @@ export class PortalController {
 
   @Get('notifications')
   notifications(@CurrentUser() user: PortalUser, @Query('unreadOnly') unreadOnly?: string) {
-    if (user.role !== 'student' && user.role !== 'parent') throw new ForbiddenException('Student or parent portal access required');
+    if (!['student','parent','teacher'].includes(user.role)) throw new ForbiddenException('Student, parent or teacher portal access required');
     return this.portal.notifications(user.sub, user.schoolId, unreadOnly === 'true');
   }
 
