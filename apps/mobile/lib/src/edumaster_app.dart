@@ -140,14 +140,15 @@ class PortalApi {
     final queue = (jsonDecode(raw) as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
     final remaining = <Map<String, dynamic>>[];
     var synced = 0;
-    for (final item in queue) {
+    for (var index = 0; index < queue.length; index++) {
+      final item = queue[index];
       try {
         await post('/portal/student/homework/${Uri.encodeComponent(item['homeworkId'].toString())}/submit', {'responseText': item['responseText']});
         synced++;
       } catch (error) {
         remaining.add(item);
         if (isNetworkError(error)) {
-          remaining.addAll(queue.skip(synced + remaining.length));
+          remaining.addAll(queue.skip(index + 1));
           break;
         }
       }
