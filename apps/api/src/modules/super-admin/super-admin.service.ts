@@ -51,7 +51,7 @@ export class SuperAdminService {
     { key: 'parents', label: 'Parents & Guardians' }, { key: 'attendance', label: 'Attendance' },
     { key: 'classes', label: 'Classes & Subjects' }, { key: 'timetable', label: 'Timetable' },
     { key: 'homework', label: 'Homework' }, { key: 'exams', label: 'Examinations' },
-    { key: 'fees', label: 'Fees & Accounts' }, { key: 'library', label: 'Library' }, { key: 'reports', label: 'Reports' },
+    { key: 'fees', label: 'Fees & Accounts' }, { key: 'library', label: 'Library' }, { key: 'transport', label: 'Transport' }, { key: 'reports', label: 'Reports' },
     { key: 'messaging', label: 'Messaging' }, { key: 'teacher_app', label: 'Teacher App' },
     { key: 'student_app', label: 'Student App' }, { key: 'parent_app', label: 'Parent App' },
   ] as const;
