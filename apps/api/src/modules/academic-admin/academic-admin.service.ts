@@ -52,9 +52,38 @@ export class AcademicAdminService {
       this.prisma.classTeacher.findFirst({ where: { schoolId, classId: dto.classId, teacherId: dto.teacherId }, select: { id: true } }),
     ]);
     if (!klass || !subject || !teacher || !assignment) throw new NotFoundException('Class, subject, or assigned active teacher is invalid for this school');
-    const overlap = await this.prisma.timetableEntry.findFirst({ where: { schoolId, dayOfWeek: dto.dayOfWeek, OR: [{ classId: dto.classId }, { teacherId: dto.teacherId }], startsAt: { lt: dto.endsAt }, endsAt: { gt: dto.startsAt } }, select: { id: true } });
-    if (overlap) throw new ConflictException('This class or teacher already has a timetable entry during that time');
-    return this.prisma.timetableEntry.create({ data: { schoolId, classId: dto.classId, subjectId: dto.subjectId, teacherId: dto.teacherId, dayOfWeek: dto.dayOfWeek, startsAt: dto.startsAt, endsAt: dto.endsAt, room: dto.room?.trim() || null } });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Run the overlap read and insert at serializable isolation so concurrent
+        // requests cannot both reserve the same class/teacher time slot.
+        const overlap = await tx.timetableEntry.findFirst({
+          where: {
+            schoolId,
+            dayOfWeek: dto.dayOfWeek,
+            OR: [{ classId: dto.classId }, { teacherId: dto.teacherId }],
+            startsAt: { lt: dto.endsAt },
+            endsAt: { gt: dto.startsAt },
+          },
+          select: { id: true },
+        });
+        if (overlap) throw new ConflictException('This class or teacher already has a timetable entry during that time');
+        return tx.timetableEntry.create({
+          data: {
+            schoolId,
+            classId: dto.classId,
+            subjectId: dto.subjectId,
+            teacherId: dto.teacherId,
+            dayOfWeek: dto.dayOfWeek,
+            startsAt: dto.startsAt,
+            endsAt: dto.endsAt,
+            room: dto.room?.trim() || null,
+          },
+        });
+      }, { isolationLevel: 'Serializable' });
+    } catch (error: any) {
+      if (error?.code === 'P2034') throw new ConflictException('Timetable changed concurrently; please retry');
+      throw error;
+    }
   }
 
   async createExam(schoolId: string, dto: CreateExamDto) {
