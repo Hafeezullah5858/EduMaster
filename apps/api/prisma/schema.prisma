@@ -63,6 +63,8 @@ model School {
   homeworkSubmissions HomeworkSubmission[]
   parentTeacherMessages ParentTeacherMessage[]
   exams Exam[]
+  libraryBooks LibraryBook[]
+  libraryLoans LibraryLoan[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@map("schools")
@@ -212,6 +214,7 @@ model Student {
   homeworkSubmissions HomeworkSubmission[]
   parentTeacherMessages ParentTeacherMessage[]
   admissionApplication AdmissionApplication?
+  libraryLoans LibraryLoan[]
   createdAt DateTime @default(now())
   @@unique([schoolId, admissionNo])
   @@index([schoolId])
@@ -710,4 +713,43 @@ model PlatformOperationalAlert {
   @@index([type, status, lastOccurredAt])
   @@index([schoolId, status, lastOccurredAt])
   @@map("platform_operational_alerts")
+}
+
+model LibraryBook {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @db.Uuid
+  isbn String?
+  title String
+  author String
+  publisher String?
+  category String?
+  totalCopies Int @default(1)
+  availableCopies Int @default(1)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  loans LibraryLoan[]
+  @@unique([schoolId, isbn])
+  @@index([schoolId, isActive, title])
+  @@map("library_books")
+}
+
+model LibraryLoan {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @db.Uuid
+  bookId String @db.Uuid
+  studentId String @db.Uuid
+  issuedAt DateTime @default(now())
+  dueAt DateTime
+  returnedAt DateTime?
+  fineAmount Decimal @default(0) @db.Decimal(8,2)
+  notes String?
+  createdAt DateTime @default(now())
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  book LibraryBook @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([schoolId, studentId, returnedAt, dueAt])
+  @@index([schoolId, bookId, returnedAt])
+  @@map("library_loans")
 }
