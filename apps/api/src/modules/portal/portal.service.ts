@@ -100,7 +100,7 @@ export class PortalService {
     if (!student.classId) return { timetable: [], homework: [], exams: [], results: [] };
     const [timetable, homework, exams, results] = await Promise.all([
       this.prisma.timetableEntry.findMany({ where: { schoolId, classId: student.classId }, orderBy: [{ dayOfWeek: 'asc' }, { startsAt: 'asc' }], select: { dayOfWeek: true, startsAt: true, endsAt: true, room: true, subject: { select: { name: true, code: true } }, teacher: { select: { firstName: true, lastName: true } } } }),
-      this.prisma.homework.findMany({ where: { schoolId, classId: student.classId, isActive: true }, orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, title: true, instructions: true, dueDate: true, createdAt: true, teacher: { select: { firstName: true, lastName: true } }, submissions: { where: { studentId: student.id }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true } } } }),
+      this.prisma.homework.findMany({ where: { schoolId, classId: student.classId, isActive: true }, orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, title: true, instructions: true, dueDate: true, totalMarks: true, createdAt: true, teacher: { select: { firstName: true, lastName: true } }, submissions: { where: { studentId: student.id }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, obtainedMarks: true, gradedAt: true } } } }),
       this.prisma.exam.findMany({ where: { schoolId, classId: student.classId }, orderBy: { examDate: 'asc' }, select: { id: true, title: true, examDate: true, totalMarks: true, subject: { select: { name: true, code: true } } } }),
       this.prisma.examResult.findMany({ where: { schoolId, studentId: student.id }, orderBy: { exam: { examDate: 'desc' } }, select: { obtainedMarks: true, remarks: true, exam: { select: { title: true, examDate: true, totalMarks: true, subject: { select: { name: true } } } } } }),
     ]);
@@ -115,7 +115,7 @@ export class PortalService {
     const [classes, timetable, homework] = await Promise.all([
       this.prisma.classTeacher.findMany({ where: { schoolId, teacherId: teacher.id }, select: { isClassLead: true, schoolClass: { select: { id: true, name: true, gradeLevel: true, _count: { select: { students: true } } } } } }),
       this.prisma.timetableEntry.findMany({ where: { schoolId, teacherId: teacher.id }, orderBy: [{ dayOfWeek: 'asc' }, { startsAt: 'asc' }], select: { dayOfWeek: true, startsAt: true, endsAt: true, room: true, subject: { select: { name: true } }, schoolClass: { select: { id: true, name: true } } } }),
-      this.prisma.homework.findMany({ where: { schoolId, teacherId: teacher.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, title: true, dueDate: true, schoolClass: { select: { name: true } } } }),
+      this.prisma.homework.findMany({ where: { schoolId, teacherId: teacher.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, title: true, dueDate: true, totalMarks: true, schoolClass: { select: { name: true } } } }),
     ]);
     return { classes, timetable, homework };
   }
@@ -150,7 +150,7 @@ export class PortalService {
     const teacher = await this.requireAssignedTeacher(accountId, schoolId);
     const homework = await this.prisma.homework.findFirst({ where: { id: homeworkId, schoolId, teacherId: teacher.id }, select: { id: true, classId: true, title: true } });
     if (!homework) throw new NotFoundException('Homework not found for this teacher');
-    return this.prisma.homeworkSubmission.findMany({ where: { schoolId, homeworkId }, orderBy: { submittedAt: 'desc' }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true, student: { select: { id: true, admissionNo: true, firstName: true, lastName: true } } } });
+    return this.prisma.homeworkSubmission.findMany({ where: { schoolId, homeworkId }, orderBy: { submittedAt: 'desc' }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, obtainedMarks: true, gradedAt: true, student: { select: { id: true, admissionNo: true, firstName: true, lastName: true } } } });
   }
 
   async homeworkFeedback(accountId: string, schoolId: string, submissionId: string, feedback: string, obtainedMarks?: number) {
