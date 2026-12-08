@@ -18,5 +18,6 @@ import { GuardiansModule } from './guardians/guardians.module';
 import { SuperAdminModule } from './super-admin/super-admin.module';
 import { OperationalAlertsModule } from './operational-alerts/operational-alerts.module';
 import { SystemHealthModule } from './system-health/system-health.module';
-@Module({ imports: [ConfigModule.forRoot({ isGlobal: true }), AuthModule, StudentsModule, AdmissionsModule, AttendanceModule, FeesModule, ClassesModule, PortalModule, AcademicAdminModule, DashboardModule, TeachersModule, GuardiansModule, SuperAdminModule, OperationalAlertsModule, SystemHealthModule], controllers: [HealthController], providers: [PrismaService, { provide: APP_GUARD, useClass: AuthRateLimitGuard }] })
+import { LibraryModule } from './library/library.module';
+@Module({ imports: [ConfigModule.forRoot({ isGlobal: true }), AuthModule, StudentsModule, AdmissionsModule, AttendanceModule, FeesModule, ClassesModule, PortalModule, AcademicAdminModule, DashboardModule, TeachersModule, GuardiansModule, SuperAdminModule, OperationalAlertsModule, SystemHealthModule, LibraryModule], controllers: [HealthController], providers: [PrismaService, { provide: APP_GUARD, useClass: AuthRateLimitGuard }] })
 export class AppModule {}
