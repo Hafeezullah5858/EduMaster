@@ -29,7 +29,7 @@ export class HrPayrollService {
       return await this.prisma.$transaction(async tx => {
         const employees = await tx.employee.findMany({ where: { schoolId, id: { in: employeeIds }, isActive: true }, select: { id: true } });
         if (employees.length !== employeeIds.length) throw new NotFoundException('One or more employees are inactive or do not belong to this school');
-        const items = dto.items.map(x => ({ schoolId, employeeId: x.employeeId, basicSalary: new Prisma.Decimal(x.basicSalary), allowances: new Prisma.Decimal(x.allowances ?? 0), deductions: new Prisma.Decimal(x.deductions ?? 0), netSalary: new Prisma.Decimal(x.basicSalary + (x.allowances ?? 0) - (x.deductions ?? 0)) }));
+        const items = dto.items.map(x => { const basic = Math.round(x.basicSalary * 100); const allowance = Math.round((x.allowances ?? 0) * 100); const deduction = Math.round((x.deductions ?? 0) * 100); return { schoolId, employeeId: x.employeeId, basicSalary: new Prisma.Decimal(basic).div(100), allowances: new Prisma.Decimal(allowance).div(100), deductions: new Prisma.Decimal(deduction).div(100), netSalary: new Prisma.Decimal(basic + allowance - deduction).div(100) }; });
         const grossCents = dto.items.reduce((sum,x) => sum + Math.round((x.basicSalary + (x.allowances ?? 0))*100),0);
         const deductionsCents = dto.items.reduce((sum,x) => sum + Math.round((x.deductions ?? 0)*100),0);
         const netCents = grossCents - deductionsCents;
