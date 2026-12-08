@@ -46,6 +46,7 @@ model School {
   manualSubscriptionPayments ManualSubscriptionPayment[]
   moduleSettings SchoolModuleSetting[]
   announcements PlatformAnnouncement[]
+  schoolAnnouncements SchoolAnnouncement[]
   supportTickets SupportTicket[]
   operationalAlerts PlatformOperationalAlert[]
   academicYears AcademicYear[]
@@ -58,7 +59,6 @@ model School {
   guardians Guardian[]
   subjects Subject[]
   timetableEntries TimetableEntry[]
-  announcements SchoolAnnouncement[]
   admissionApplications AdmissionApplication[]
   homeworks Homework[]
   homeworkSubmissions HomeworkSubmission[]
@@ -75,7 +75,6 @@ model School {
   accountingAccounts AccountingAccount[]
   journalEntries JournalEntry[]
   journalLines JournalLine[]
-  announcements SchoolAnnouncement[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@map("schools")
@@ -197,6 +196,7 @@ model SchoolClass {
   students Student[]
   teacherAssignments ClassTeacher[]
   timetableEntries TimetableEntry[]
+  announcements SchoolAnnouncement[]
   homeworks Homework[]
   exams Exam[]
   admissionApplications AdmissionApplication[]
