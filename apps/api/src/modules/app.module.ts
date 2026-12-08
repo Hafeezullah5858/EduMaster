@@ -1,0 +1,22 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { AuthRateLimitGuard } from './auth/auth-rate-limit.guard';
+import { ConfigModule } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service';
+import { HealthController } from './health.controller';
+import { AuthModule } from './auth/auth.module';
+import { StudentsModule } from './students/students.module';
+import { AdmissionsModule } from './admissions/admissions.module';
+import { AttendanceModule } from './attendance/attendance.module';
+import { FeesModule } from './fees/fees.module';
+import { ClassesModule } from './classes/classes.module';
+import { PortalModule } from './portal/portal.module';
+import { AcademicAdminModule } from './academic-admin/academic-admin.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { TeachersModule } from './teachers/teachers.module';
+import { GuardiansModule } from './guardians/guardians.module';
+import { SuperAdminModule } from './super-admin/super-admin.module';
+import { OperationalAlertsModule } from './operational-alerts/operational-alerts.module';
+import { SystemHealthModule } from './system-health/system-health.module';
+@Module({ imports: [ConfigModule.forRoot({ isGlobal: true }), AuthModule, StudentsModule, AdmissionsModule, AttendanceModule, FeesModule, ClassesModule, PortalModule, AcademicAdminModule, DashboardModule, TeachersModule, GuardiansModule, SuperAdminModule, OperationalAlertsModule, SystemHealthModule], controllers: [HealthController], providers: [PrismaService, { provide: APP_GUARD, useClass: AuthRateLimitGuard }] })
+export class AppModule {}

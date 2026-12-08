@@ -1,0 +1,64 @@
+services:
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["node", "dist/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:?Set Supabase Session Pooler DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL:?Set Supabase Direct or Session Pooler DIRECT_URL}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Set MFA_ENCRYPTION_KEY}
+      WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN}
+    networks: [private]
+
+  migrate:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    profiles: ["migration"]
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set Supabase Session Pooler DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL:?Set Supabase Direct or Session Pooler DIRECT_URL}
+    networks: [private]
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:?Set NEXT_PUBLIC_API_BASE_URL}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+    depends_on: [api]
+    networks: [private]
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web, api]
+    networks: [private]
+
+volumes:
+  caddy_data:
+  caddy_config:
+networks:
+  private:
+    driver: bridge

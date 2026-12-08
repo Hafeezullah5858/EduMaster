@@ -1,0 +1,78 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto } from './academic-admin.dto';
+
+@Injectable()
+export class AcademicAdminService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  listSubjects(schoolId: string) {
+    return this.prisma.subject.findMany({ where: { schoolId }, orderBy: { name: 'asc' } });
+  }
+  async createSubject(schoolId: string, dto: CreateSubjectDto) {
+    try { return await this.prisma.subject.create({ data: { schoolId, name: dto.name.trim(), code: dto.code.trim().toUpperCase() } }); }
+    catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Subject code already exists in this school'); throw e; }
+  }
+
+  async assignTeacher(schoolId: string, dto: AssignTeacherDto) {
+    const [klass, teacher] = await Promise.all([
+      this.prisma.schoolClass.findFirst({ where: { id: dto.classId, schoolId }, select: { id: true } }),
+      this.prisma.teacher.findFirst({ where: { id: dto.teacherId, schoolId, isActive: true }, select: { id: true } }),
+    ]);
+    if (!klass || !teacher) throw new NotFoundException('Class or active teacher was not found in this school');
+    try { return await this.prisma.classTeacher.upsert({ where: { classId_teacherId: { classId: dto.classId, teacherId: dto.teacherId } }, create: { schoolId, classId: dto.classId, teacherId: dto.teacherId, isClassLead: dto.isClassLead ?? false }, update: { isClassLead: dto.isClassLead ?? false } }); }
+    catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Teacher is already assigned'); throw e; }
+  }
+
+  async createTimetable(schoolId: string, dto: CreateTimetableDto) {
+    if (dto.endsAt <= dto.startsAt) throw new BadRequestException('End time must be after start time');
+    const [klass, subject, teacher, assignment] = await Promise.all([
+      this.prisma.schoolClass.findFirst({ where: { id: dto.classId, schoolId }, select: { id: true } }),
+      this.prisma.subject.findFirst({ where: { id: dto.subjectId, schoolId }, select: { id: true } }),
+      this.prisma.teacher.findFirst({ where: { id: dto.teacherId, schoolId, isActive: true }, select: { id: true } }),
+      this.prisma.classTeacher.findFirst({ where: { schoolId, classId: dto.classId, teacherId: dto.teacherId }, select: { id: true } }),
+    ]);
+    if (!klass || !subject || !teacher || !assignment) throw new NotFoundException('Class, subject, or assigned active teacher is invalid for this school');
+    const overlap = await this.prisma.timetableEntry.findFirst({ where: { schoolId, dayOfWeek: dto.dayOfWeek, OR: [{ classId: dto.classId }, { teacherId: dto.teacherId }], startsAt: { lt: dto.endsAt }, endsAt: { gt: dto.startsAt } }, select: { id: true } });
+    if (overlap) throw new ConflictException('This class or teacher already has a timetable entry during that time');
+    return this.prisma.timetableEntry.create({ data: { schoolId, classId: dto.classId, subjectId: dto.subjectId, teacherId: dto.teacherId, dayOfWeek: dto.dayOfWeek, startsAt: dto.startsAt, endsAt: dto.endsAt, room: dto.room?.trim() || null } });
+  }
+
+  async createExam(schoolId: string, dto: CreateExamDto) {
+    const [klass, subject] = await Promise.all([
+      this.prisma.schoolClass.findFirst({ where: { id: dto.classId, schoolId }, select: { id: true } }),
+      this.prisma.subject.findFirst({ where: { id: dto.subjectId, schoolId }, select: { id: true } }),
+    ]);
+    if (!klass || !subject) throw new NotFoundException('Class or subject not found in this school');
+    return this.prisma.exam.create({ data: { schoolId, classId: dto.classId, subjectId: dto.subjectId, title: dto.title.trim(), examDate: new Date(dto.examDate), totalMarks: dto.totalMarks } });
+  }
+
+  async saveResult(schoolId: string, dto: SaveExamResultDto) {
+    const [exam, student] = await Promise.all([
+      this.prisma.exam.findFirst({ where: { id: dto.examId, schoolId }, select: { id: true, classId: true, totalMarks: true } }),
+      this.prisma.student.findFirst({ where: { id: dto.studentId, schoolId, isActive: true }, select: { id: true, classId: true } }),
+    ]);
+    if (!exam || !student) throw new NotFoundException('Exam or active student not found in this school');
+    if (student.classId !== exam.classId) throw new BadRequestException('Student does not belong to the exam class');
+    if (dto.obtainedMarks > Number(exam.totalMarks)) throw new BadRequestException('Obtained marks cannot exceed total marks');
+    return this.prisma.examResult.upsert({ where: { examId_studentId: { examId: dto.examId, studentId: dto.studentId } }, create: { schoolId, examId: dto.examId, studentId: dto.studentId, obtainedMarks: dto.obtainedMarks, remarks: dto.remarks?.trim() || null }, update: { obtainedMarks: dto.obtainedMarks, remarks: dto.remarks?.trim() || null } });
+  }
+
+  async listTimetable(schoolId: string, classId?: string, dayOfWeek?: string) {
+    const where: any = { schoolId };
+    if (classId?.trim()) {
+      const klass = await this.prisma.schoolClass.findFirst({ where: { id: classId.trim(), schoolId }, select: { id: true } });
+      if (!klass) throw new NotFoundException('Class not found in this school');
+      where.classId = klass.id;
+    }
+    if (dayOfWeek !== undefined) {
+      if (!/^[0-6]$/.test(dayOfWeek)) throw new BadRequestException('dayOfWeek must be an integer from 0 to 6');
+      where.dayOfWeek = Number(dayOfWeek);
+    }
+    return this.prisma.timetableEntry.findMany({ where, orderBy: [{ dayOfWeek: 'asc' }, { startsAt: 'asc' }], include: { schoolClass: { select: { id: true, name: true } }, subject: { select: { id: true, name: true, code: true } }, teacher: { select: { id: true, firstName: true, lastName: true } } } });
+  }
+
+  listExams(schoolId: string) {
+    return this.prisma.exam.findMany({ where: { schoolId }, orderBy: { examDate: 'desc' }, include: { schoolClass: { select: { name: true } }, subject: { select: { name: true, code: true } }, _count: { select: { results: true } } } });
+  }
+}

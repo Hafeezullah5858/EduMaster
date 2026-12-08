@@ -1,0 +1,4 @@
+# Install on the database host after setting DIRECT_URL, EDUMASTER_BACKUP_DIR,
+# EDUMASTER_BACKUP_RETENTION_DAYS and (optionally) an rclone crypt remote in a
+# root-readable, mode-600 environment file. Adjust the path to the deployment.
+17 2 * * * root set -a; . /etc/edumaster/backup.env; set +a; /opt/edumaster/scripts/backup-postgres.sh >> /var/log/edumaster-backup.log 2>&1
