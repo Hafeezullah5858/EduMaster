@@ -329,3 +329,12 @@ Authentication event audit and Super Admin monitoring UI/API are now included. N
 - Teacher mobile homework review now supports numeric grading in addition to feedback.
 - Added Flutter CI (Flutter 3.24.5): dependency resolution, `flutter analyze` and `flutter test`. GitHub Actions run 48063998974 passed all four jobs: Admin Regression, Next.js build, NestJS/Prisma build and Flutter analysis/tests. The mobile test suite reports four passing tests.
 - Remaining app work: Parent app still needs its own timetable, homework and results views; Teacher offline attendance capture/sync and role-specific mobile end-to-end verification remain to be audited. Signed Android/iOS builds, store configuration and live-backend testing are not complete.
+
+
+## Build 1.69 — Parent learning views and Teacher notifications/offline attendance (2026-12-08)
+- Parent portal API now returns each linked child's timetable, active homework, homework submissions/grades/feedback, exam results, attendance, fee payments and transport assignment. Parent UI displays these per child alongside teacher messaging, notifications and announcements. Child data remains scoped through the parent's guardian links and school.
+- Teacher attendance can now be captured using a cached class roster while offline. Records are encrypted locally, deduplicated by student/date and synced on the next refresh/reopen. Pending counts and sync status are visible.
+- Teacher portal now receives in-app notifications when students submit homework. Students and linked parents receive in-app notifications when homework is graded; teachers can read/mark notifications. Notification records can exist without a fee invoice, while fee-linked notifications retain their invoice relation.
+- No SMS, WhatsApp, email delivery or paid push provider was added.
+- GitHub Actions run 48065698028 passed all four jobs: admin regressions, Next.js build, NestJS/Prisma build and Flutter analysis/tests.
+- These are source/CI verified workflows only. Live PostgreSQL migration execution, DB-backed integration/E2E, multi-device offline conflict tests, signed Android/iOS builds and store release configuration remain outstanding.
