@@ -100,7 +100,7 @@ export class PortalService {
     if (!student.classId) return { timetable: [], homework: [], exams: [], results: [] };
     const [timetable, homework, exams, results] = await Promise.all([
       this.prisma.timetableEntry.findMany({ where: { schoolId, classId: student.classId }, orderBy: [{ dayOfWeek: 'asc' }, { startsAt: 'asc' }], select: { dayOfWeek: true, startsAt: true, endsAt: true, room: true, subject: { select: { name: true, code: true } }, teacher: { select: { firstName: true, lastName: true } } } }),
-      this.prisma.homework.findMany({ where: { schoolId, classId: student.classId }, orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, title: true, instructions: true, dueDate: true, createdAt: true, teacher: { select: { firstName: true, lastName: true } }, submissions: { where: { studentId: student.id }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true } } } }),
+      this.prisma.homework.findMany({ where: { schoolId, classId: student.classId, isActive: true }, orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, title: true, instructions: true, dueDate: true, createdAt: true, teacher: { select: { firstName: true, lastName: true } }, submissions: { where: { studentId: student.id }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true } } } }),
       this.prisma.exam.findMany({ where: { schoolId, classId: student.classId }, orderBy: { examDate: 'asc' }, select: { id: true, title: true, examDate: true, totalMarks: true, subject: { select: { name: true, code: true } } } }),
       this.prisma.examResult.findMany({ where: { schoolId, studentId: student.id }, orderBy: { exam: { examDate: 'desc' } }, select: { obtainedMarks: true, remarks: true, exam: { select: { title: true, examDate: true, totalMarks: true, subject: { select: { name: true } } } } } }),
     ]);
@@ -133,7 +133,7 @@ export class PortalService {
     if (!account?.studentId) throw new NotFoundException('Student profile is not linked');
     const student = await this.prisma.student.findFirst({ where: { id: account.studentId, schoolId, isActive: true }, select: { id: true, classId: true } });
     if (!student?.classId) throw new NotFoundException('Active student profile with a class was not found');
-    const homework = await this.prisma.homework.findFirst({ where: { id: homeworkId, schoolId, classId: student.classId }, select: { id: true, dueDate: true } });
+    const homework = await this.prisma.homework.findFirst({ where: { id: homeworkId, schoolId, classId: student.classId, isActive: true }, select: { id: true, dueDate: true } });
     if (!homework) throw new NotFoundException('Homework was not found for this student class');
     if (homework.dueDate && homework.dueDate.getTime() < Date.now()) throw new BadRequestException('Homework submission deadline has passed');
     const content = responseText.trim();
