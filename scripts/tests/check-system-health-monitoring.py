@@ -13,7 +13,7 @@ checks = {
  'memory and uptime reported': 'process.memoryUsage()' in service and 'process.uptime()' in service,
  'endpoint is protected': '@UseGuards(JwtAuthGuard)' in controller,
  'endpoint is Super Admin only': "user.role !== 'super_admin'" in controller,
- 'module registered once': app.count("import { SystemHealthModule }") == 1 and 'SystemHealthModule]' in app,
+ 'module registered once': app.count("import { SystemHealthModule }") == 1 and 'SystemHealthModule,' in app,
 }
 for label, ok in checks.items(): print(('PASS' if ok else 'FAIL') + ': ' + label)
 if not all(checks.values()): raise SystemExit(1)
