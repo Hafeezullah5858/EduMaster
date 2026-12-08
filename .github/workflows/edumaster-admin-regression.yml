@@ -77,3 +77,23 @@ jobs:
       - name: Build NestJS API
         working-directory: apps/api
         run: npm run build
+
+  mobile-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+      - name: Resolve mobile dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+      - name: Analyze Flutter apps
+        working-directory: apps/mobile
+        run: flutter analyze
+      - name: Run Flutter tests
+        working-directory: apps/mobile
+        run: flutter test
