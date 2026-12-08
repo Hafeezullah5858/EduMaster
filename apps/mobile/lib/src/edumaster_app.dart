@@ -169,7 +169,7 @@ class PortalApi {
     return body;
   }
 
-  Future<void> logout() async { await _storage.deleteAll(); }
+  Future<void> logout() async { await _storage.delete(key: 'accessToken'); await _storage.delete(key: 'portalRole'); await _storage.delete(key: 'displayName'); }
 }
 Map<String, dynamic> _decode(http.Response response) {
   final value = jsonDecode(response.body);
