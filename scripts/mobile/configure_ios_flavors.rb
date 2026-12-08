@@ -26,7 +26,6 @@ def add_flavor_configs(project, configuration_list, flavors, target_kind)
         config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = bundle_id
         config.build_settings['INFOPLIST_KEY_CFBundleDisplayName'] = display_name
         config.build_settings['INFOPLIST_KEY_CFBundleName'] = display_name
-        config.build_settings['PRODUCT_NAME'] = display_name
       elsif target_kind == :tests
         _display_name, bundle_id = details
         config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = "#{bundle_id}.RunnerTests"
