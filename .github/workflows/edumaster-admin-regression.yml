@@ -25,7 +25,45 @@ jobs:
           python scripts/tests/check-admin-route-ids.py
           python scripts/tests/check-admissions-validation.py
           python scripts/tests/check-admissions-ui.py
-          python scripts/tests/check-academic-admin-ui.py
           python scripts/tests/check-fee-payment-concurrency.py
           python scripts/tests/check-staff-guardian-ui.py
+          python scripts/tests/check-academic-admin-ui.py
           python scripts/tests/check-timetable-concurrency.py
+
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build Next.js web portal
+        working-directory: apps/web
+        run: npm run build
+
+  api-build:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://edumaster:ci-only@127.0.0.1:5432/edumaster
+      JWT_ACCESS_SECRET: ci-only-secret-that-is-long-enough-for-static-builds
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install API dependencies
+        working-directory: apps/api
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Generate Prisma client
+        working-directory: apps/api
+        run: npx prisma generate
+      - name: Build NestJS API
+        working-directory: apps/api
+        run: npm run build
