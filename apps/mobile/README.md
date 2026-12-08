@@ -14,10 +14,10 @@ For Android emulator development, the default API host is `http://10.0.2.2:4000/
 ## Current functional scope
 
 - Shared role-specific login, secure token storage and English/Urdu direction support.
-- Student: profile, attendance, fee invoices and payment summaries, timetable, homework, submission status, numeric homework marks/teacher feedback, exam results and in-app notifications.
+- Student: profile, attendance, fee invoices and payment summaries, assigned route/vehicle/driver/pickup-point details, timetable, homework, submission status, numeric homework marks/teacher feedback, exam results and in-app notifications.
 - Student offline support: encrypted local cache for portal data (up to seven days), offline homework submission queue and sync on the next app refresh/reopen after connectivity returns. Account switching clears the previous account's cached data and queue; sign-out removes the active session while retaining encrypted same-account cache and pending work.
 - Teacher: profile, assigned classes, timetable, homework publishing/review, attendance entry, marks entry and guardian messaging.
-- Parent: linked children, attendance, fee invoice summaries and teacher messaging.
+- Parent: linked children, attendance, fee invoice summaries, assigned route/vehicle/driver/pickup-point details and teacher messaging.
 - School announcements: role- and class-targeted in-app feed for Student, Teacher and Parent portals.
 - No SMS, WhatsApp, paid push provider or external notification service is used.
 
