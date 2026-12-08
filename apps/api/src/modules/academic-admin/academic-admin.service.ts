@@ -10,7 +10,10 @@ export class AcademicAdminService {
     return this.prisma.subject.findMany({ where: { schoolId }, orderBy: { name: 'asc' } });
   }
   async createSubject(schoolId: string, dto: CreateSubjectDto) {
-    try { return await this.prisma.subject.create({ data: { schoolId, name: dto.name.trim(), code: dto.code.trim().toUpperCase() } }); }
+    const name = dto.name.trim();
+    const code = dto.code.trim().toUpperCase();
+    if (!name || !code) throw new BadRequestException('Subject name and code are required');
+    try { return await this.prisma.subject.create({ data: { schoolId, name, code } }); }
     catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Subject code already exists in this school'); throw e; }
   }
 
