@@ -10,6 +10,7 @@ on:
       - edumaster-admin-upgrade
   pull_request:
     branches:
+      - main
       - edumaster-admin-upgrade
 
 jobs:
