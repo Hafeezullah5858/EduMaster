@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 function cents(value: unknown) { return Math.round(Number(value ?? 0) * 100); }
 function csvCell(value: unknown) {
   let text = String(value ?? '');
-  if (/^[\\s]*[=+@-]/.test(text)) text = "'" + text;
+  if (/^[\s]*[=+@-]/.test(text)) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
