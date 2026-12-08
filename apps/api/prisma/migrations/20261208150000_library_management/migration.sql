@@ -37,3 +37,30 @@ ALTER TABLE "library_books" ADD CONSTRAINT "library_books_schoolId_fkey" FOREIGN
 ALTER TABLE "library_loans" ADD CONSTRAINT "library_loans_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "schools"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "library_loans" ADD CONSTRAINT "library_loans_bookId_fkey" FOREIGN KEY ("bookId") REFERENCES "library_books"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "library_loans" ADD CONSTRAINT "library_loans_studentId_fkey" FOREIGN KEY ("studentId") REFERENCES "students"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "library_books"
+  ADD CONSTRAINT "library_books_copy_counts_check"
+  CHECK ("totalCopies" >= 1 AND "availableCopies" >= 0 AND "availableCopies" <= "totalCopies");
+
+ALTER TABLE "library_loans"
+  ADD CONSTRAINT "library_loans_fine_nonnegative_check"
+  CHECK ("fineAmount" >= 0),
+  ADD CONSTRAINT "library_loans_due_after_issue_check"
+  CHECK ("dueAt" > "issuedAt");
+
+CREATE FUNCTION enforce_library_loan_tenant_scope() RETURNS trigger AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM "library_books" WHERE "id" = NEW."bookId" AND "schoolId" = NEW."schoolId") THEN
+    RAISE EXCEPTION 'Library loan book must belong to the same school' USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM "students" WHERE "id" = NEW."studentId" AND "schoolId" = NEW."schoolId") THEN
+    RAISE EXCEPTION 'Library loan student must belong to the same school' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER library_loans_tenant_scope
+  BEFORE INSERT OR UPDATE OF "schoolId", "bookId", "studentId"
+  ON "library_loans"
+  FOR EACH ROW EXECUTE FUNCTION enforce_library_loan_tenant_scope();
