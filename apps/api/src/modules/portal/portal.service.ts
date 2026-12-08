@@ -141,7 +141,7 @@ export class PortalService {
     return this.prisma.homeworkSubmission.upsert({
       where: { homeworkId_studentId: { homeworkId, studentId: student.id } },
       create: { schoolId, homeworkId, studentId: student.id, responseText: content },
-      update: { schoolId, responseText: content, submittedAt: new Date(), teacherFeedback: null, gradedAt: null },
+      update: { schoolId, responseText: content, submittedAt: new Date(), teacherFeedback: null, obtainedMarks: null, gradedAt: null },
       select: { id: true, homeworkId: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true },
     });
   }
