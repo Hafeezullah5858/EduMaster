@@ -348,3 +348,12 @@ Authentication event audit and Super Admin monitoring UI/API are now included. N
 - New regression coverage was added for HR/payroll, accounting and homework administration. GitHub Actions run 48075875209 confirmed Next.js web build and NestJS/Prisma Client generation/build succeeded; the first admin-regression attempt failed only because the new test expected handler names from an intermediate duplicate UI, which was removed in favour of the existing form-based UI and the test expectation corrected. Run 48075966921 is queued to verify the corrected suite and latest code.
 - No real PostgreSQL migrations have been applied and no DB-backed integration/E2E tests have run. Payroll/accounting records remain manual; no online payment gateway or paid external notification service was added.
 - Admin release blockers remain: run the complete latest CI suite, execute migrations against a disposable PostgreSQL database, add DB-backed integration/E2E coverage, and finish any remaining academic/financial workflow audit before production release.
+
+
+## Build 1.71 — Employee attendance and leave administration (2026-12-08)
+- HR now includes employee daily attendance with Present, Absent, Late, Leave and Half Day statuses, optional check-in/check-out times, one attendance record per employee per date and audit events.
+- Leave management includes Casual, Sick, Annual, Maternity, Paternity, Unpaid and Other request types, date-range validation, overlapping-request prevention, approval/rejection, review notes and audit history.
+- Employee attendance and leave records are school-scoped in the API and database; foreign tenant employee references are rejected by database triggers. Leave review and creation use serializable transactions with conflict handling.
+- School Admin dashboard now loads attendance and leave lists and supports marking attendance and reviewing leave requests.
+- Regression suite added for HR attendance and leave. Full CI for this latest revision is pending; prior revision 48076090582 passed admin regressions, web build, API/Prisma build, Flutter tests and Android debug build. Its iOS debug build was still running at last check.
+- No production PostgreSQL migration was applied; migration runtime and DB-backed integration tests remain release blockers.
