@@ -12,6 +12,7 @@ page = (root / 'apps/web/app/page.tsx').read_text()
 checks = {
     'Prisma schema defines school-scoped books and loans': 'model LibraryBook {' in schema and 'model LibraryLoan {' in schema and 'libraryBooks LibraryBook[]' in schema and 'libraryLoans LibraryLoan[]' in schema,
     'migration creates both library tables and indexes': 'CREATE TABLE "library_books"' in migration and 'CREATE TABLE "library_loans"' in migration and 'library_loans_schoolId_studentId_returnedAt_dueAt_idx' in migration,
+    'database enforces inventory counts and tenant ownership': 'library_books_copy_counts_check' in migration and 'library_loans_tenant_scope' in migration and 'same school' in migration,
     'library module is registered and protected by module policy': 'LibraryModule' in app and "path.startsWith('library')) return 'library'" in guard and "{ key: 'library', label: 'Library' }" in super_admin,
     'library routes require school-scoped administrator': "user.schoolId?.trim()" in controller and "['school_admin', 'super_admin']" in controller,
     'issue checks student and book school ownership': "where: { id: dto.bookId, schoolId, isActive: true }" in service and "where: { id: dto.studentId, schoolId, isActive: true }" in service,
