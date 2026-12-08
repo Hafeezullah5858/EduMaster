@@ -1,7 +1,7 @@
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
-modules = ('admissions', 'students', 'teachers', 'guardians')
+modules = ('admissions', 'students', 'teachers', 'guardians', 'fees')
 checks = {}
 for module in modules:
     path = root / 'apps/api/src/modules' / module / f'{module}.controller.ts'
