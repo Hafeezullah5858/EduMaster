@@ -37,6 +37,7 @@ jobs:
           python scripts/tests/check-accounting.py
           python scripts/tests/check-homework-admin.py
           python scripts/tests/check-school-reports.py
+          python scripts/tests/check-school-announcements.py
           python scripts/tests/check-timetable-concurrency.py
 
   web-build:
