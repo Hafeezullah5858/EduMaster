@@ -30,6 +30,7 @@ jobs:
           python scripts/tests/check-academic-admin-ui.py
           python scripts/tests/check-library-module.py
           python scripts/tests/check-transport-module.py
+          python scripts/tests/check-transport-ui.py
           python scripts/tests/check-timetable-concurrency.py
 
   web-build:
