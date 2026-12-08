@@ -17,6 +17,7 @@ checks = {
     'issue checks student and book school ownership': "where: { id: dto.bookId, schoolId, isActive: true }" in service and "where: { id: dto.studentId, schoolId, isActive: true }" in service,
     'issue and return adjust inventory transactionally': "isolationLevel: 'Serializable'" in service and 'availableCopies: { decrement: 1 }' in service and 'availableCopies: { increment: 1 }' in service,
     'book cannot be deactivated while a copy is on loan': 'Return all borrowed copies before deactivating this book' in service,
+    'book deactivation is serializable against concurrent issue/return': 'Book circulation changed concurrently; please retry' in service and service.count("isolationLevel: 'Serializable'") >= 3,
     'dashboard includes library catalogue, issue and return workflows': 'schoolModuleVisibility.library !== false' in page and 'async function issueLibraryLoan' in page and 'async function returnLibraryLoan' in page,
 }
 for label, ok in checks.items():
