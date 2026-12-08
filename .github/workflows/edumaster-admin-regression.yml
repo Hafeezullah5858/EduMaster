@@ -100,3 +100,61 @@ jobs:
       - name: Run Flutter tests
         working-directory: apps/mobile
         run: flutter test
+
+  android-debug-builds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+      - name: Resolve mobile dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+      - name: Build Teacher debug APK
+        working-directory: apps/mobile
+        run: |
+          flutter build apk --debug -t lib/main_teacher.dart
+          cp build/app/outputs/flutter-apk/app-debug.apk /tmp/edumaster-teacher-debug.apk
+      - name: Build Student debug APK
+        working-directory: apps/mobile
+        run: |
+          flutter build apk --debug -t lib/main_student.dart
+          cp build/app/outputs/flutter-apk/app-debug.apk /tmp/edumaster-student-debug.apk
+      - name: Build Parent debug APK
+        working-directory: apps/mobile
+        run: |
+          flutter build apk --debug -t lib/main_parent.dart
+          cp build/app/outputs/flutter-apk/app-debug.apk /tmp/edumaster-parent-debug.apk
+      - name: Upload Android debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: edumaster-android-debug-apks
+          path: /tmp/edumaster-*-debug.apk
+          if-no-files-found: error
+
+  ios-debug-builds:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+      - name: Resolve mobile dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+      - name: Build Student iOS app without signing
+        working-directory: apps/mobile
+        run: flutter build ios --no-codesign --debug -t lib/main_student.dart
+      - name: Upload unsigned iOS app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: edumaster-ios-student-debug
+          path: apps/mobile/build/ios/iphoneos/Runner.app
+          if-no-files-found: error
