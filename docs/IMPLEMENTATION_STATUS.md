@@ -298,3 +298,14 @@ Authentication event audit and Super Admin monitoring UI/API are now included. N
 - GitHub Actions run 48056769372 passed all three jobs (admin regression checks, Next.js build and NestJS build/Prisma Client generation) for commit 102381512fa5e5abaa0c7ba8204eedaa14a7820f. A subsequent SQL-only change added deferred journal-balance constraints; the next CI run is required to verify the exact latest revision.
 - No real PostgreSQL database migration or DB-backed integration test has been run. Do not apply this migration to a live database without a backup and reviewed migration/rollback plan. No payment gateway was added; payroll and accounting cash entries are recorded manually.
 - Remaining Admin work includes full homework administration/grading, generated report cards/transcripts and advanced academic/financial reports, plus real PostgreSQL migration and API E2E validation. Teacher, Student and Parent mobile apps remain subsequent phases.
+
+
+## Build 1.66 — Homework administration and School Reports (2026-12-08)
+- Added School Admin homework creation, class/assigned-teacher validation, due dates, total marks, archive/reactivate controls, submission review and numeric grading with feedback.
+- Student portals no longer show archived assignments or accept submissions for them. Student resubmission clears any previous grade and feedback. Teacher grading can record marks, and marks cannot exceed the assignment maximum.
+- Added student report cards combining exam marks, attendance, assigned/submitted/graded homework and fee invoicing/payment balances. Added class exam result rankings (including students not yet graded) and spreadsheet-safe CSV export.
+- Added Admissions to the Super Admin module catalog and enforced its module policy on admission API routes.
+- HR employee register now supports edit, deactivate/reactivate and payroll payments by cash, bank transfer, cheque or other manual method with optional reference. Payroll finalization and payment recording use atomic conditional updates to prevent duplicate concurrent processing.
+- Accounting SQL includes same-school ownership immutability, balanced journal constraints, and immutable posted entries. No online payment gateway or paid notification provider was added.
+- GitHub Actions run 48059573363 passed admin regressions, Next.js web build, and NestJS API/Prisma Client build for commit fb50655dede2dd51925fd063e1598db89de6729b. Migration-chain and tenant-guard static checks are included in the regression job.
+- Important limitation: migrations have not been applied to a live PostgreSQL database; there has been no DB-backed integration/E2E test or production deployment. These are release blockers, not completed work. Transport student/parent/driver app views and the Teacher, Student and Parent app phases remain subsequent work.
