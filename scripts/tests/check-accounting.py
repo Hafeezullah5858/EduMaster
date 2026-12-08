@@ -12,6 +12,7 @@ checks = {
     'chart of accounts, journal entries and journal lines models exist': all(x in schema for x in ['model AccountingAccount {','model JournalEntry {','model JournalLine {']),
     'migration enforces positive one-sided journal lines': 'journal_lines_amount_check' in migration,
     'migration enforces same-school journal and account references': 'enforce_journal_line_school_scope' in migration,
+    'accounting tenant ownership cannot be reassigned': 'tenant_school_id_immutable' in migration and "'accounting_accounts', 'journal_entries', 'journal_lines'" in migration,
     'posted journal entries and their lines are immutable': 'journal_entries_immutable' in migration and 'journal_lines_immutable' in migration,
     'journal service validates balanced nonzero debits and credits': 'debitCents !== creditCents' in service and 'debitCents <= 0' in service,
     'journal accounts must be active and belong to the same school': "where: { schoolId, id: { in: accountIds }, isActive: true }" in service,
