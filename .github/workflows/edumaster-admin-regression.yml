@@ -41,6 +41,7 @@ jobs:
           python scripts/tests/check-parent-portal.py
           python scripts/tests/check-teacher-offline.py
           python scripts/tests/check-teacher-notifications.py
+          python scripts/tests/check-mobile-flavors.py
           python scripts/tests/check-timetable-concurrency.py
 
   web-build:
