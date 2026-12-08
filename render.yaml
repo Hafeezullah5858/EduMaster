@@ -8,6 +8,7 @@ services:
     branch: edumaster-admin-upgrade
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: ./apps/api
+    healthCheckPath: /api/v1/health
     autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
@@ -21,7 +22,7 @@ services:
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: MFA_ENCRYPTION_KEY
-        generateValue: true
+        sync: false
       - key: WEB_ORIGIN
         sync: false
 
