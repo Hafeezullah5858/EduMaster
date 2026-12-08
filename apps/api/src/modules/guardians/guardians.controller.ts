@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateGuardianDto, LinkGuardianStudentDto, UpdateGuardianDto } from './guardians.dto';
@@ -17,19 +17,19 @@ export class GuardiansController {
   @Post() create(@CurrentUser() user: { schoolId: string; role: string }, @Body() dto: CreateGuardianDto) {
     this.assertAdmin(user.role); return this.guardians.create(user.schoolId, dto);
   }
-  @Put(':id') update(@CurrentUser() user: { schoolId: string; role: string }, @Param('id') id: string, @Body() dto: UpdateGuardianDto) {
+  @Put(':id') update(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateGuardianDto) {
     this.assertAdmin(user.role); return this.guardians.update(user.schoolId, id, dto);
   }
-  @Delete(':id') deactivate(@CurrentUser() user: { schoolId: string; role: string }, @Param('id') id: string) {
+  @Delete(':id') deactivate(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
     this.assertAdmin(user.role); return this.guardians.deactivate(user.schoolId, id);
   }
-  @Post(':id/reactivate') reactivate(@CurrentUser() user: { schoolId: string; role: string }, @Param('id') id: string) {
+  @Post(':id/reactivate') reactivate(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
     this.assertAdmin(user.role); return this.guardians.reactivate(user.schoolId, id);
   }
-  @Post(':id/students') linkStudent(@CurrentUser() user: { schoolId: string; role: string }, @Param('id') id: string, @Body() dto: LinkGuardianStudentDto) {
+  @Post(':id/students') linkStudent(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: LinkGuardianStudentDto) {
     this.assertAdmin(user.role); return this.guardians.linkStudent(user.schoolId, id, dto);
   }
-  @Delete(':id/students/:studentId') unlinkStudent(@CurrentUser() user: { schoolId: string; role: string }, @Param('id') id: string, @Param('studentId') studentId: string) {
+  @Delete(':id/students/:studentId') unlinkStudent(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Param('studentId', new ParseUUIDPipe()) studentId: string) {
     this.assertAdmin(user.role); return this.guardians.unlinkStudent(user.schoolId, id, studentId);
   }
   private assertAdmin(role: string) {
