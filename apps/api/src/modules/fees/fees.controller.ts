@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { CreateFeeInvoiceDto, RecordFeePaymentDto } from './fees.dto';
@@ -19,7 +19,7 @@ export class FeesController {
     this.assertFinanceRole(user.role);
     return this.fees.create(user.schoolId, dto);
   }
-  @Get('invoices/:id/receipt') receipt(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id') id: string) {
+  @Get('invoices/:id/receipt') receipt(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
     this.assertSchoolContext(user.schoolId);
     this.assertFinanceRole(user.role);
     return this.fees.receipt(user.schoolId, id);
