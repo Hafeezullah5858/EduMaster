@@ -16,22 +16,22 @@ export class GuardiansController {
     return this.guardians.list(user.schoolId, includeInactive === 'true');
   }
   @Post() create(@CurrentUser() user: { schoolId: string; role: string }, @Body() dto: CreateGuardianDto) {
-    this.assertAdmin(user.role); return this.guardians.create(user.schoolId, dto);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.guardians.create(user.schoolId, dto);
   }
   @Put(':id') update(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateGuardianDto) {
-    this.assertAdmin(user.role); return this.guardians.update(user.schoolId, id, dto);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.guardians.update(user.schoolId, id, dto);
   }
   @Delete(':id') deactivate(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
-    this.assertAdmin(user.role); return this.guardians.deactivate(user.schoolId, id);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.guardians.deactivate(user.schoolId, id);
   }
   @Post(':id/reactivate') reactivate(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
-    this.assertAdmin(user.role); return this.guardians.reactivate(user.schoolId, id);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.guardians.reactivate(user.schoolId, id);
   }
   @Post(':id/students') linkStudent(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: LinkGuardianStudentDto) {
-    this.assertAdmin(user.role); return this.guardians.linkStudent(user.schoolId, id, dto);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.guardians.linkStudent(user.schoolId, id, dto);
   }
   @Delete(':id/students/:studentId') unlinkStudent(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Param('studentId', new ParseUUIDPipe()) studentId: string) {
-    this.assertAdmin(user.role); return this.guardians.unlinkStudent(user.schoolId, id, studentId);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.guardians.unlinkStudent(user.schoolId, id, studentId);
   }
   private assertSchoolContext(schoolId?: string): asserts schoolId is string {
     if (!schoolId?.trim()) throw new ForbiddenException('A school-scoped account is required');
