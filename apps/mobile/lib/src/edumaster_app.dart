@@ -345,9 +345,22 @@ class _PortalHomeState extends State<PortalHome> {
     ));
     if (!mounted) { response.dispose(); return; }
     if (saved != true || response.text.trim().isEmpty) { response.dispose(); return; }
-    try { await PortalApi().post('/portal/student/homework/${homework['id']}/submit', {'responseText': response.text.trim()}); await _load(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Homework submitted.', 'ہوم ورک جمع ہو گیا۔')))); }
-    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')))); }
-    finally { response.dispose(); }
+    try {
+      await PortalApi().post('/portal/student/homework/${homework['id']}/submit', {'responseText': response.text.trim()});
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Homework submitted.', 'ہوم ورک جمع ہو گیا۔'))));
+    } catch (e) {
+      if (PortalApi.isNetworkError(e)) {
+        await PortalApi().queuePendingHomework(homework['id'].toString(), response.text.trim());
+        final count = await PortalApi().pendingHomeworkCount();
+        if (mounted) {
+          setState(() => _pendingHomeworkCount = count);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Saved offline. It will submit automatically when internet returns.', 'آف لائن محفوظ ہو گیا۔ انٹرنیٹ بحال ہونے پر خود جمع ہو جائے گا۔'))));
+        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+    } finally { response.dispose(); }
   }
 
   Widget _teacherContent() {
