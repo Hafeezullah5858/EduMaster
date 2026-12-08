@@ -7,8 +7,9 @@ app = (root / 'apps/api/src/modules/app.module.ts').read_text()
 guard = (root / 'apps/api/src/modules/auth/jwt-auth.guard.ts').read_text()
 page = (root / 'apps/web/app/page.tsx').read_text()
 checks = {
-    'individual report card includes exams attendance homework and fees': all(x in service for x in ['examResult.findMany','attendanceRecord.findMany','homeworkSubmission.findMany','feeInvoice.findMany']),
+    'individual report card includes exams attendance homework and fees': all(x in service for x in ['examResult.findMany','attendanceRecord.findMany','homework.findMany','feeInvoice.findMany']),
     'report card is school scoped and validates date ranges': 'where:{id:studentId,schoolId}' in service and 'Invalid from date' in service and 'From date must be on or before to date' in service,
+    'student report card includes assigned homework even when not submitted': 'assignedAssignments:homework.length' in service and 'submissionStatus:submission?' in service,
     'class exam report includes ungraded students and ranks': 'notGraded:rows.filter(x=>x.obtainedMarks===null).length' in service and 'ranked.map' in service,
     'CSV export escapes cells and blocks spreadsheet formulas': 'text.replace(/"/g' in service and '/^[\\s]*[=+@-]/' in service and 'uFEFF' in service,
     'report endpoints require school admin and UUID identifiers': "['school_admin','super_admin']" in controller and 'new ParseUUIDPipe()' in controller,
