@@ -595,20 +595,39 @@ class _PortalHomeState extends State<PortalHome> {
     if (classes.isEmpty) return;
     final cls = Map<String, dynamic>.from((classes.first as Map)['schoolClass'] as Map);
     try {
-      final roster = await PortalApi().get('/portal/teacher/classes/${cls['id']}/students');
+      final roster = await PortalApi().getCached('/portal/teacher/classes/${cls['id']}/students');
       final students = (roster['students'] as List?) ?? [];
       if (students.isEmpty || !mounted) return;
-      String studentId = (students.first as Map)['id'].toString(); String status = 'PRESENT';
-      final payload = await showDialog<Map<String, String>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
-        title: Text(tr('Mark attendance · ${cls['name']}', 'حاضری · ${cls['name']}')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          DropdownButtonFormField<String>(value: studentId, decoration: InputDecoration(labelText: tr('Student', 'طالب علم')), items: students.map((e) { final m = Map<String, dynamic>.from(e as Map); return DropdownMenuItem(value: m['id'].toString(), child: Text('${m['admissionNo']} · ${m['firstName']} ${m['lastName']}')); }).toList(), onChanged: (v) => setDialog(() => studentId = v ?? studentId)),
-          DropdownButtonFormField<String>(value: status, decoration: InputDecoration(labelText: tr('Status', 'حاضری')), items: ['PRESENT','ABSENT','LATE','LEAVE'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setDialog(() => status = v ?? status)),
-        ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel','منسوخ'))), FilledButton(onPressed: () => Navigator.pop(ctx, {'studentId': studentId, 'status': status}), child: Text(tr('Save','محفوظ کریں')))])));
+      String studentId = (students.first as Map)['id'].toString();
+      String status = 'PRESENT';
+      final payload = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+          title: Text(tr('Mark attendance · ${cls['name']}', 'حاضری · ${cls['name']}')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(value: studentId, decoration: InputDecoration(labelText: tr('Student', 'طالب علم')), items: students.map((e) { final m = Map<String, dynamic>.from(e as Map); return DropdownMenuItem(value: m['id'].toString(), child: Text('${m['admissionNo']} · ${m['firstName']} ${m['lastName']}')); }).toList(), onChanged: (v) => setDialog(() => studentId = v ?? studentId)),
+            DropdownButtonFormField<String>(value: status, decoration: InputDecoration(labelText: tr('Status', 'حاضری')), items: ['PRESENT','ABSENT','LATE','LEAVE'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setDialog(() => status = v ?? status)),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel','منسوخ'))), FilledButton(onPressed: () => Navigator.pop(ctx, {'studentId': studentId, 'status': status}), child: Text(tr('Save','محفوظ کریں')))],
+        )),
+      );
       if (payload == null) return;
-      await PortalApi().post('/portal/teacher/attendance', {...payload, 'attendanceDate': DateTime.now().toIso8601String().substring(0,10)});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Attendance saved.','حاضری محفوظ ہو گئی۔'))));
-    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ','')))); }
+      final attendance = {...payload, 'attendanceDate': DateTime.now().toIso8601String().substring(0,10)};
+      try {
+        await PortalApi().post('/portal/teacher/attendance', attendance);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Attendance saved.', 'حاضری محفوظ ہو گئی۔'))));
+      } catch (error) {
+        if (!PortalApi.isNetworkError(error)) rethrow;
+        await PortalApi().queuePendingAttendance(attendance);
+        final count = await PortalApi().pendingAttendanceCount();
+        if (mounted) {
+          setState(() => _pendingAttendanceCount = count);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Attendance saved offline. It will sync on refresh after internet returns.', 'حاضری آف لائن محفوظ ہو گئی۔ انٹرنیٹ بحال ہونے پر ریفریش سے سنک ہو جائے گی۔'))));
+        }
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ',''))));
+    }
   }
 
   Future<void> _enterResults() async {
