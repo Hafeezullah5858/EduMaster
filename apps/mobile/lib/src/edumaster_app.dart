@@ -396,41 +396,82 @@ class _PortalHomeState extends State<PortalHome> {
 
   Future<void> _reviewHomework(Map<String, dynamic> homework) async {
     try {
-      final result = await PortalApi().get('/portal/teacher/homework/${homework['id']}/submissions');
-      final submissions = result is List ? result : <dynamic>[];
+      final submissions = await PortalApi().getList('/portal/teacher/homework/${homework['id']}/submissions');
       if (!mounted) return;
-      await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Submissions · ${homework['title']}', 'جوابات · ${homework['title']}')),
-        content: SizedBox(width: 520, child: submissions.isEmpty
-          ? Text(tr('No student submissions yet.', 'ابھی کسی طالب علم نے جواب جمع نہیں کرایا۔'))
-          : ListView(shrinkWrap: true, children: submissions.map((entry) {
-              final item = Map<String, dynamic>.from(entry as Map);
-              final student = Map<String, dynamic>.from(item['student'] as Map? ?? {});
-              return Card(child: ListTile(
-                title: Text('${student['firstName'] ?? ''} ${student['lastName'] ?? ''} · ${student['admissionNo'] ?? ''}'),
-                subtitle: Text('${item['responseText'] ?? ''}${item['teacherFeedback'] == null ? '' : '\n${tr('Feedback', 'تبصرہ')}: ${item['teacherFeedback']}'}'),
-                isThreeLine: true,
-                trailing: IconButton(icon: const Icon(Icons.feedback_outlined), tooltip: tr('Give feedback', 'تبصرہ دیں'), onPressed: () async {
-                  final feedback = TextEditingController(text: item['teacherFeedback']?.toString() ?? '');
-                  final save = await showDialog<bool>(context: dialogContext, builder: (ctx) => AlertDialog(
-                    title: Text(tr('Teacher feedback', 'استاد کا تبصرہ')),
-                    content: TextField(controller: feedback, maxLines: 4, maxLength: 4000, decoration: InputDecoration(hintText: tr('Write feedback for this student', 'طالب علم کے لیے تبصرہ لکھیں'))),
-                    actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'منسوخ'))), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save', 'محفوظ کریں')))],
-                  ));
-                  if (save == true && feedback.text.trim().isNotEmpty) {
-                    try {
-                      await PortalApi().post('/portal/teacher/homework/feedback', {'submissionId': item['id'], 'feedback': feedback.text.trim()});
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Feedback saved.', 'تبصرہ محفوظ ہو گیا۔'))));
-                      if (dialogContext.mounted) Navigator.pop(dialogContext);
-                      if (mounted) _reviewHomework(homework);
-                    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')))); }
-                  }
-                  feedback.dispose();
-                }),
-              ));
-            }).toList()),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Close', 'بند کریں')))],
-      ));
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Submissions · ${homework['title']}', 'جوابات · ${homework['title']}')),
+          content: SizedBox(
+            width: 520,
+            child: submissions.isEmpty
+                ? Text(tr('No student submissions yet.', 'ابھی کسی طالب علم نے جواب جمع نہیں کرایا۔'))
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: submissions.length,
+                    itemBuilder: (context, index) {
+                      final item = Map<String, dynamic>.from(submissions[index] as Map);
+                      final student = Map<String, dynamic>.from(item['student'] as Map? ?? {});
+                      return Card(
+                        child: ListTile(
+                          title: Text('${student['firstName'] ?? ''} ${student['lastName'] ?? ''} · ${student['admissionNo'] ?? ''}'),
+                          subtitle: Text('${item['responseText'] ?? ''}${item['obtainedMarks'] == null ? '' : '\n${tr('Marks', 'نمبر')}: ${item['obtainedMarks']} / ${homework['totalMarks'] ?? 100}'}${item['teacherFeedback'] == null ? '' : '\n${tr('Feedback', 'تبصرہ')}: ${item['teacherFeedback']}'}'),
+                          isThreeLine: true,
+                          trailing: IconButton(
+                            icon: const Icon(Icons.feedback_outlined),
+                            tooltip: tr('Grade submission', 'جواب کو نمبر دیں'),
+                            onPressed: () async {
+                              final feedback = TextEditingController(text: item['teacherFeedback']?.toString() ?? '');
+                              final marks = TextEditingController(text: item['obtainedMarks']?.toString() ?? '');
+                              try {
+                                final save = await showDialog<bool>(
+                                  context: dialogContext,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text(tr('Grade & feedback', 'نمبر اور تبصرہ')),
+                                    content: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextField(controller: marks, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: '${tr('Obtained marks', 'حاصل کردہ نمبر')} / ${homework['totalMarks'] ?? 100}')),
+                                        TextField(controller: feedback, maxLines: 4, maxLength: 4000, decoration: InputDecoration(hintText: tr('Write feedback for this student', 'طالب علم کے لیے تبصرہ لکھیں'))),
+                                      ],
+                                    ),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'منسوخ'))),
+                                      FilledButton(onPressed: feedback.text.trim().isEmpty ? null : () => Navigator.pop(ctx, true), child: Text(tr('Save', 'محفوظ کریں'))),
+                                    ],
+                                  ),
+                                );
+                                if (save == true) {
+                                  final score = marks.text.trim().isEmpty ? null : double.tryParse(marks.text.trim());
+                                  if (marks.text.trim().isNotEmpty && (score == null || score < 0 || score > (double.tryParse(homework['totalMarks']?.toString() ?? '100') ?? 100))) {
+                                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Enter a valid score within the total marks.', 'کل نمبروں کے اندر درست نمبر درج کریں۔'))));
+                                  } else {
+                                    await PortalApi().post('/portal/teacher/homework/feedback', {
+                                      'submissionId': item['id'],
+                                      'feedback': feedback.text.trim(),
+                                      if (score != null) 'obtainedMarks': score,
+                                    });
+                                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Grade saved.', 'نمبر محفوظ ہو گئے۔'))));
+                                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                                    if (mounted) await _reviewHomework(homework);
+                                  }
+                                }
+                              } catch (e) {
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                              } finally {
+                                feedback.dispose();
+                                marks.dispose();
+                              }
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Close', 'بند کریں')))],
+        ),
+      );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
     }
