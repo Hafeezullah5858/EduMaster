@@ -26,7 +26,7 @@ export class HomeworkAdminService {
     const current=await this.prisma.homework.findFirst({where:{id,schoolId},include:{_count:{select:{submissions:true}}}});
     if(!current)throw new NotFoundException('Homework not found in this school');
     const totalMarks=dto.totalMarks===undefined?current.totalMarks:new Prisma.Decimal(dto.totalMarks);
-    if(dto.totalMarks!==undefined&&current.submissions>0){const highest=await this.prisma.homeworkSubmission.aggregate({where:{schoolId,homeworkId:id},_max:{obtainedMarks:true}});if(highest._max.obtainedMarks&&highest._max.obtainedMarks.greaterThan(totalMarks))throw new ConflictException('Total marks cannot be lower than an already awarded score');}
+    if(dto.totalMarks!==undefined&&current._count.submissions>0){const highest=await this.prisma.homeworkSubmission.aggregate({where:{schoolId,homeworkId:id},_max:{obtainedMarks:true}});if(highest._max.obtainedMarks&&highest._max.obtainedMarks.greaterThan(totalMarks))throw new ConflictException('Total marks cannot be lower than an already awarded score');}
     const updated=await this.prisma.homework.update({where:{id},data:{title:dto.title?.trim(),instructions:dto.instructions?.trim(),dueDate:dto.dueDate?new Date(dto.dueDate):undefined,totalMarks,isActive:dto.isActive},include:{schoolClass:{select:{id:true,name:true}},teacher:{select:{id:true,firstName:true,lastName:true}},_count:{select:{submissions:true}}}});
     await this.prisma.platformAuditLog.create({data:{actorUserId,action:'homework.admin.updated',entityType:'homework',entityId:id,metadata:{schoolId,isActive:updated.isActive,totalMarks:updated.totalMarks.toString()}}});
     return updated;
