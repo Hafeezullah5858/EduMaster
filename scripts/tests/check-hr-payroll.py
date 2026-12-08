@@ -17,7 +17,7 @@ checks = {
     'payroll run validates school employees and unique employee rows': "where: { schoolId, id: { in: employeeIds }, isActive: true }" in service and 'An employee can appear only once' in service,
     'payroll finalization and manual payment are audited and atomic': 'payroll.run.finalized' in service and 'payroll.payment.recorded' in service and "status: 'DRAFT' }, data: { status: 'FINALIZED'" in service and "paidAt: null }, data: { paidAt" in service,
     'payroll API is module-policy protected and catalogued': "path.startsWith('hr-payroll')) return 'hr_payroll'" in guard and "{ key: 'hr_payroll', label: 'HR & Payroll' }" in catalog,
-    'school admin HR and payroll UI is module gated': 'schoolModuleVisibility.hr_payroll !== false' in page and 'createPayrollRun' in page and 'recordPayrollPayment' in page,
+    'school admin HR and payroll UI supports employee lifecycle and payroll': 'schoolModuleVisibility.hr_payroll !== false' in page and 'createPayrollRun' in page and 'recordPayrollPayment' in page and 'editEmployee' in page and 'setEmployeeActive' in page,
 }
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)
