@@ -287,3 +287,14 @@ Supabase/Prisma URL separation and operator setup documentation are included. Li
 
 ## Build 1.61 — Login Security Monitoring
 Authentication event audit and Super Admin monitoring UI/API are now included. No production claim: TypeScript/Next build and Prisma generation require installed dependencies; live Supabase testing, proxy trust/rate-limit configuration, and attack simulation remain open.
+
+
+## Build 1.65 — HR, payroll and double-entry accounting (2026-12-08)
+- Added school-scoped employee records with employee number uniqueness, department/designation, employment type, joining date, active state and base salary.
+- Added monthly payroll runs with one employee line per run, decimal-safe salary totals, draft/finalized lifecycle, manual payment recording, duplicate-payment protection and platform audit events.
+- Added a school chart of accounts, immutable posted journal entries, account ledgers and a trial balance. Journal posting requires balanced non-zero debits and credits; database migration adds same-school relationship triggers, amount checks and deferred transaction-level journal-balance checks. Corrections are made using a reversing journal entry rather than editing posted history.
+- Added School Admin interfaces for employee registration, payroll preparation/finalization/manual cash payment, chart of accounts, journal posting, ledger views and trial balance.
+- Added Super Admin module controls and server-side module enforcement for HR/payroll and accounting, plus static regression checks.
+- GitHub Actions run 48056769372 passed all three jobs (admin regression checks, Next.js build and NestJS build/Prisma Client generation) for commit 102381512fa5e5abaa0c7ba8204eedaa14a7820f. A subsequent SQL-only change added deferred journal-balance constraints; the next CI run is required to verify the exact latest revision.
+- No real PostgreSQL database migration or DB-backed integration test has been run. Do not apply this migration to a live database without a backup and reviewed migration/rollback plan. No payment gateway was added; payroll and accounting cash entries are recorded manually.
+- Remaining Admin work includes full homework administration/grading, generated report cards/transcripts and advanced academic/financial reports, plus real PostgreSQL migration and API E2E validation. Teacher, Student and Parent mobile apps remain subsequent phases.
