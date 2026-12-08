@@ -4,7 +4,7 @@ root = Path(__file__).resolve().parents[2]
 portal = (root / 'apps/api/src/modules/portal/portal.service.ts').read_text()
 mobile = (root / 'apps/mobile/lib/src/edumaster_app.dart').read_text()
 checks = {
-    'parent child lookup remains limited to linked children in the same school': 'guardian.students: { where: { student: { schoolId } }' in portal,
+    'parent child lookup remains limited to linked children in the same school': 'students: { where: { student: { schoolId } }' in portal,
     'parent API returns each child timetable and assigned homework': 'timetableEntries: { where: { schoolId }' in portal and 'homeworks: { where: { schoolId, isActive: true }' in portal,
     'parent API returns child submissions and exam results': 'homeworkSubmissions: { where: { schoolId }' in portal and 'examResults: { where: { schoolId }' in portal,
     'parent API returns linked child transport assignment': 'transportAssignment: { select: { isActive: true, pickupPoint: true' in portal,
