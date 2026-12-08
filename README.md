@@ -260,3 +260,7 @@ School Admin can publish in-app announcements to all portal users, selected role
 
 ## Build 1.68 — Student App offline-first workflows
 Student mobile now includes encrypted seven-day offline data cache, a queued homework submission flow that syncs on the next refresh/reopen, detailed exam/homework/fee information, school announcements and assigned transport details. Parent transport details and Teacher numeric homework grading are also surfaced. Flutter analysis and widget tests are now part of CI. See `docs/IMPLEMENTATION_STATUS.md` for exact verification and remaining Parent/Teacher app and production release work.
+
+
+## Build 1.69 — Parent and Teacher app workflows
+Parent mobile now displays each linked child's timetable, homework/submission/grading status, exam results, attendance, fees and transport details, while retaining teacher messaging, notifications and announcements. Teacher mobile now supports offline attendance queue/sync and in-app notifications for homework submission/grading. No external paid notification provider is used. Flutter analysis/tests and API/web builds passed in CI; see `docs/IMPLEMENTATION_STATUS.md` for remaining production release blockers.
