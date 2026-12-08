@@ -185,3 +185,19 @@ CREATE CONSTRAINT TRIGGER journal_entries_balanced
 CREATE CONSTRAINT TRIGGER journal_lines_balanced
   AFTER INSERT OR UPDATE OR DELETE ON "journal_lines"
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_journal_entry_balanced();
+
+-- Newly introduced tenant-owned tables must never be reassigned to another school.
+DO $$
+DECLARE tenant_table text;
+BEGIN
+  FOREACH tenant_table IN ARRAY ARRAY[
+    'employees', 'payroll_runs', 'payroll_items',
+    'accounting_accounts', 'journal_entries', 'journal_lines'
+  ] LOOP
+    EXECUTE format(
+      'CREATE TRIGGER tenant_school_id_immutable BEFORE UPDATE OF "schoolId" ON %I FOR EACH ROW EXECUTE FUNCTION edumaster_prevent_school_id_change()',
+      tenant_table
+    );
+  END LOOP;
+END;
+$$;
