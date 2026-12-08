@@ -9,15 +9,19 @@ export class HrPayrollService {
   listEmployees(schoolId: string, includeInactive = false) {
     return this.prisma.employee.findMany({ where: { schoolId, ...(includeInactive ? {} : { isActive: true }) }, orderBy: [{ department: 'asc' }, { firstName: 'asc' }], take: 500 });
   }
-  async createEmployee(schoolId: string, dto: CreateEmployeeDto) {
+  async createEmployee(schoolId: string, actorUserId: string, dto: CreateEmployeeDto) {
     try {
-      return await this.prisma.employee.create({ data: { schoolId, employeeNo: dto.employeeNo.trim(), firstName: dto.firstName.trim(), lastName: dto.lastName?.trim() || null, department: dto.department?.trim() || null, designation: dto.designation?.trim() || null, employmentType: dto.employmentType ?? 'PERMANENT', phone: dto.phone?.trim() || null, email: dto.email?.trim().toLowerCase() || null, dateOfJoining: dto.dateOfJoining ? new Date(dto.dateOfJoining) : null, baseSalary: new Prisma.Decimal(dto.baseSalary) } });
+      const employee = await this.prisma.employee.create({ data: { schoolId, employeeNo: dto.employeeNo.trim(), firstName: dto.firstName.trim(), lastName: dto.lastName?.trim() || null, department: dto.department?.trim() || null, designation: dto.designation?.trim() || null, employmentType: dto.employmentType ?? 'PERMANENT', phone: dto.phone?.trim() || null, email: dto.email?.trim().toLowerCase() || null, dateOfJoining: dto.dateOfJoining ? new Date(dto.dateOfJoining) : null, baseSalary: new Prisma.Decimal(dto.baseSalary) } });
+      await this.prisma.platformAuditLog.create({ data: { actorUserId, action: 'hr.employee.created', entityType: 'employee', entityId: employee.id, metadata: { schoolId, employeeNo: employee.employeeNo } } });
+      return employee;
     } catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Employee number already exists in this school'); throw e; }
   }
-  async updateEmployee(schoolId: string, id: string, dto: UpdateEmployeeDto) {
+  async updateEmployee(schoolId: string, id: string, actorUserId: string, dto: UpdateEmployeeDto) {
     const before = await this.prisma.employee.findFirst({ where: { id, schoolId }, select: { id: true } });
     if (!before) throw new NotFoundException('Employee not found in this school');
-    return this.prisma.employee.update({ where: { id }, data: { firstName: dto.firstName?.trim(), lastName: dto.lastName?.trim(), department: dto.department?.trim(), designation: dto.designation?.trim(), employmentType: dto.employmentType, phone: dto.phone?.trim(), email: dto.email?.trim().toLowerCase(), dateOfJoining: dto.dateOfJoining ? new Date(dto.dateOfJoining) : undefined, baseSalary: dto.baseSalary === undefined ? undefined : new Prisma.Decimal(dto.baseSalary), isActive: dto.isActive } });
+    const employee = await this.prisma.employee.update({ where: { id }, data: { firstName: dto.firstName?.trim(), lastName: dto.lastName?.trim(), department: dto.department?.trim(), designation: dto.designation?.trim(), employmentType: dto.employmentType, phone: dto.phone?.trim(), email: dto.email?.trim().toLowerCase(), dateOfJoining: dto.dateOfJoining ? new Date(dto.dateOfJoining) : undefined, baseSalary: dto.baseSalary === undefined ? undefined : new Prisma.Decimal(dto.baseSalary), isActive: dto.isActive } });
+    await this.prisma.platformAuditLog.create({ data: { actorUserId, action: 'hr.employee.updated', entityType: 'employee', entityId: id, metadata: { schoolId, isActive: employee.isActive } } });
+    return employee;
   }
   async createPayrollRun(schoolId: string, actorUserId: string, dto: CreatePayrollRunDto) {
     const start = new Date(dto.periodStart); const end = new Date(dto.periodEnd);
