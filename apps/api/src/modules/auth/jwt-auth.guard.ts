@@ -4,7 +4,6 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { Request } from 'express';
 
 export interface AuthRequest extends Request {
-  ip?: string;
   user?: { sub: string; schoolId: string; role: string; portal?: boolean; tokenVersion?: number; sid?: string };
 }
 
