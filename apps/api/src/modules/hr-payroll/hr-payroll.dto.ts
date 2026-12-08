@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsDateString, IsEmail, IsIn, IsNumber, IsOptional, IsPhoneNumber, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 export class CreateEmployeeDto {
   @IsString() @MaxLength(40) employeeNo!: string;
@@ -23,7 +23,7 @@ export class UpdateEmployeeDto {
   @IsOptional() @IsEmail() @MaxLength(180) email?: string;
   @IsOptional() @IsDateString() dateOfJoining?: string;
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000000) baseSalary?: number;
-  @IsOptional() isActive?: boolean;
+  @IsOptional() @IsBoolean() isActive?: boolean;
 }
 export class PayrollItemInputDto {
   @IsUUID() employeeId!: string;
