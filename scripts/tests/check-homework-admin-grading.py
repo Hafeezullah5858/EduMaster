@@ -19,7 +19,7 @@ checks = {
     'student portal excludes archived assignments': 'classId: student.classId, isActive: true' in portal,
     'teacher portal score entry is capped by assignment total': 'obtainedMarks > Number(submission.homework.totalMarks)' in portal,
     'homework API enforces Super Admin module policy': "path.startsWith('homework-admin')) return 'homework'" in guard,
-    'School Admin UI supports assignments, submissions, grade and archive': 'schoolModuleVisibility.homework !== false' in page and 'viewAdminHomeworkSubmissions' in page and 'gradeAdminHomework' in page and 'toggleAdminHomework' in page,
+    'School Admin UI supports assignments, submissions, grade and archive': 'schoolModuleVisibility.homework !== false' in page and 'selectAdminHomework' in page and 'gradeAdminHomework' in page and 'archiveAdminHomework' in page,
 }
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)
