@@ -41,3 +41,23 @@ export class RecordPayrollPaymentDto {
   @IsOptional() @IsString() @MaxLength(100) paymentReference?: string;
   @IsDateString() paidAt!: string;
 }
+
+export class RecordEmployeeAttendanceDto {
+  @IsUUID() employeeId!: string;
+  @IsDateString() attendanceDate!: string;
+  @IsIn(['PRESENT','ABSENT','LATE','LEAVE','HALF_DAY']) status!: string;
+  @IsOptional() @IsDateString() checkInAt?: string;
+  @IsOptional() @IsDateString() checkOutAt?: string;
+  @IsOptional() @IsString() @MaxLength(500) notes?: string;
+}
+export class CreateEmployeeLeaveDto {
+  @IsUUID() employeeId!: string;
+  @IsIn(['CASUAL','SICK','ANNUAL','MATERNITY','PATERNITY','UNPAID','OTHER']) leaveType!: string;
+  @IsDateString() startsOn!: string;
+  @IsDateString() endsOn!: string;
+  @IsString() @MaxLength(2000) reason!: string;
+}
+export class ReviewEmployeeLeaveDto {
+  @IsIn(['APPROVED','REJECTED']) status!: string;
+  @IsOptional() @IsString() @MaxLength(1000) reviewNote?: string;
+}
