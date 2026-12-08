@@ -321,7 +321,7 @@ model FeePayment {
   method String
   reference String?
   paidAt DateTime @default(now())
-  invoice FeeInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice FeeInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   @@map("fee_payments")
 }
 
@@ -329,7 +329,7 @@ model InAppNotification {
   id String @id @default(uuid()) @db.Uuid
   schoolId String @db.Uuid
   recipientAccountId String @db.Uuid
-  invoiceId String @db.Uuid
+  invoiceId String? @db.Uuid
   eventKey String
   type String @default("fee")
   title String
