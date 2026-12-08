@@ -57,11 +57,18 @@ export class LibraryService {
   }
 
   async deactivateBook(schoolId: string, id: string) {
-    const activeLoans = await this.prisma.libraryLoan.count({ where: { schoolId, bookId: id, returnedAt: null } });
-    if (activeLoans) throw new ConflictException('Return all borrowed copies before deactivating this book');
-    const result = await this.prisma.libraryBook.updateMany({ where: { id, schoolId, isActive: true }, data: { isActive: false } });
-    if (!result.count) throw new NotFoundException('Active book not found in this school');
-    return this.prisma.libraryBook.findFirst({ where: { id, schoolId } });
+    try {
+      return await this.prisma.$transaction(async tx => {
+        const book = await tx.libraryBook.findFirst({ where: { id, schoolId, isActive: true }, select: { id: true } });
+        if (!book) throw new NotFoundException('Active book not found in this school');
+        const activeLoans = await tx.libraryLoan.count({ where: { schoolId, bookId: id, returnedAt: null } });
+        if (activeLoans) throw new ConflictException('Return all borrowed copies before deactivating this book');
+        return tx.libraryBook.update({ where: { id }, data: { isActive: false } });
+      }, { isolationLevel: 'Serializable' });
+    } catch (error: any) {
+      if (error?.code === 'P2034') throw new ConflictException('Book circulation changed concurrently; please retry');
+      throw error;
+    }
   }
 
   async listLoans(schoolId: string, status = 'active') {
