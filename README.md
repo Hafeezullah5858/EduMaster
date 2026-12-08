@@ -252,3 +252,7 @@ The School Admin portal now includes employee records, monthly payroll preparati
 School Admin now has homework assignment management and grading, individual student report cards, class exam rankings and CSV exports. The HR module supports employee lifecycle management and manual payroll payment methods; Accounting includes double-entry journals and trial balances. Admissions is also covered by Super Admin module controls. See `docs/IMPLEMENTATION_STATUS.md` for CI verification and the remaining database/deployment blockers.
 
 **Production status:** this feature branch is not yet a live release. PostgreSQL migrations still require a backed-up target database and runtime verification; database integration/E2E testing and the later Teacher, Student and Parent app work remain outstanding.
+
+
+## Build 1.67 — School announcements
+School Admin can publish in-app announcements to all portal users, selected roles or a specific class, with expiry and publish/unpublish controls. Teacher, Student and Parent portal APIs receive only announcements relevant to their assigned classes or linked children. No SMS, WhatsApp or paid external notification service is used. The Flutter screens will consume this feed during their app implementation phases. See `docs/IMPLEMENTATION_STATUS.md` for verification and release blockers.
