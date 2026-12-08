@@ -74,4 +74,55 @@ export class HrPayrollService {
       return updated;
     });
   }
+
+  listEmployeeAttendance(schoolId:string, from?:string, to?:string) {
+    const where:any={schoolId};
+    if(from||to){where.attendanceDate={};if(from){const d=new Date(from);if(Number.isNaN(d.getTime()))throw new BadRequestException('Invalid from date');where.attendanceDate.gte=d;}if(to){const d=new Date(to);if(Number.isNaN(d.getTime()))throw new BadRequestException('Invalid to date');where.attendanceDate.lte=d;}if(from&&to&&where.attendanceDate.gte>where.attendanceDate.lte)throw new BadRequestException('From date must be on or before to date');}
+    return this.prisma.employeeAttendance.findMany({where,orderBy:[{attendanceDate:'desc'},{employee:{employeeNo:'asc'}}],include:{employee:{select:{id:true,employeeNo:true,firstName:true,lastName:true,department:true}}},take:1000});
+  }
+  async recordEmployeeAttendance(schoolId:string,actorUserId:string,dto:RecordEmployeeAttendanceDto) {
+    const employee=await this.prisma.employee.findFirst({where:{id:dto.employeeId,schoolId,isActive:true},select:{id:true}});
+    if(!employee)throw new NotFoundException('Active employee not found in this school');
+    const attendanceDate=new Date(dto.attendanceDate);
+    if(Number.isNaN(attendanceDate.getTime()))throw new BadRequestException('Invalid attendance date');
+    const checkInAt=dto.checkInAt?new Date(dto.checkInAt):null;const checkOutAt=dto.checkOutAt?new Date(dto.checkOutAt):null;
+    if(checkInAt&&Number.isNaN(checkInAt.getTime())||checkOutAt&&Number.isNaN(checkOutAt.getTime()))throw new BadRequestException('Invalid check-in or check-out time');
+    if(checkInAt&&checkOutAt&&checkOutAt<checkInAt)throw new BadRequestException('Check-out cannot be earlier than check-in');
+    const record=await this.prisma.employeeAttendance.upsert({where:{employeeId_attendanceDate:{employeeId:employee.id,attendanceDate}},create:{schoolId,employeeId:employee.id,attendanceDate,status:dto.status,checkInAt,checkOutAt,notes:dto.notes?.trim()||null,recordedByUserId:actorUserId},update:{status:dto.status,checkInAt,checkOutAt,notes:dto.notes?.trim()||null,recordedByUserId:actorUserId},include:{employee:{select:{employeeNo:true,firstName:true,lastName:true}}}});
+    await this.prisma.platformAuditLog.create({data:{actorUserId,action:'hr.employee.attendance.recorded',entityType:'employee_attendance',entityId:record.id,metadata:{schoolId,employeeId:employee.id,attendanceDate:dto.attendanceDate,status:dto.status}}});
+    return record;
+  }
+  listEmployeeLeaves(schoolId:string,status?:string) {
+    if(status&&!['PENDING','APPROVED','REJECTED'].includes(status))throw new BadRequestException('Invalid leave status');
+    return this.prisma.employeeLeaveRequest.findMany({where:{schoolId,...(status?{status}:{})},orderBy:[{startsOn:'desc'},{createdAt:'desc'}],include:{employee:{select:{id:true,employeeNo:true,firstName:true,lastName:true,department:true}}},take:500});
+  }
+  async createEmployeeLeave(schoolId:string,actorUserId:string,dto:CreateEmployeeLeaveDto) {
+    const startsOn=new Date(dto.startsOn);const endsOn=new Date(dto.endsOn);
+    if(Number.isNaN(startsOn.getTime())||Number.isNaN(endsOn.getTime())||endsOn<startsOn)throw new BadRequestException('Leave end date must be on or after its start date');
+    const employee=await this.prisma.employee.findFirst({where:{id:dto.employeeId,schoolId,isActive:true},select:{id:true}});
+    if(!employee)throw new NotFoundException('Active employee not found in this school');
+    try{return await this.prisma.$transaction(async tx=>{
+      const overlap=await tx.employeeLeaveRequest.findFirst({where:{schoolId,employeeId:employee.id,status:{in:['PENDING','APPROVED']},startsOn:{lte:endsOn},endsOn:{gte:startsOn}},select:{id:true}});
+      if(overlap)throw new ConflictException('This employee already has a pending or approved leave request for overlapping dates');
+      const leave=await tx.employeeLeaveRequest.create({data:{schoolId,employeeId:employee.id,leaveType:dto.leaveType,startsOn,endsOn,reason:dto.reason.trim()}});
+      await tx.platformAuditLog.create({data:{actorUserId,action:'hr.employee.leave.created',entityType:'employee_leave_request',entityId:leave.id,metadata:{schoolId,employeeId:employee.id,startsOn:dto.startsOn,endsOn:dto.endsOn,leaveType:dto.leaveType}}});
+      return leave;
+    },{isolationLevel:'Serializable'});}catch(e:any){if(e?.code==='P2034')throw new ConflictException('Leave data changed concurrently; refresh and retry');throw e;}
+  }
+  async reviewEmployeeLeave(schoolId:string,actorUserId:string,leaveId:string,dto:ReviewEmployeeLeaveDto) {
+    return this.prisma.$transaction(async tx=>{
+      const leave=await tx.employeeLeaveRequest.findFirst({where:{id:leaveId,schoolId},select:{id:true,employeeId:true,startsOn:true,endsOn:true,status:true}});
+      if(!leave)throw new NotFoundException('Leave request not found in this school');
+      if(leave.status!=='PENDING')throw new ConflictException('Only pending leave requests can be reviewed');
+      if(dto.status==='APPROVED'){
+        const overlap=await tx.employeeLeaveRequest.findFirst({where:{schoolId,employeeId:leave.employeeId,id:{not:leaveId},status:'APPROVED',startsOn:{lte:leave.endsOn},endsOn:{gte:leave.startsOn}},select:{id:true}});
+        if(overlap)throw new ConflictException('Another approved leave overlaps these dates');
+      }
+      const changed=await tx.employeeLeaveRequest.updateMany({where:{id:leaveId,schoolId,status:'PENDING'},data:{status:dto.status,reviewNote:dto.reviewNote?.trim()||null,reviewedByUserId:actorUserId,reviewedAt:new Date()}});
+      if(!changed.count)throw new ConflictException('Leave request was reviewed by another administrator');
+      const updated=await tx.employeeLeaveRequest.findUniqueOrThrow({where:{id:leaveId},include:{employee:{select:{employeeNo:true,firstName:true,lastName:true}}}});
+      await tx.platformAuditLog.create({data:{actorUserId,action:'hr.employee.leave.reviewed',entityType:'employee_leave_request',entityId:leaveId,metadata:{schoolId,status:dto.status,reviewNote:dto.reviewNote?.trim()||null}}});
+      return updated;
+    },{isolationLevel:'Serializable'});
+  }
 }
