@@ -309,3 +309,13 @@ Authentication event audit and Super Admin monitoring UI/API are now included. N
 - Accounting SQL includes same-school ownership immutability, balanced journal constraints, and immutable posted entries. No online payment gateway or paid notification provider was added.
 - GitHub Actions run 48059573363 passed admin regressions, Next.js web build, and NestJS API/Prisma Client build for commit fb50655dede2dd51925fd063e1598db89de6729b. Migration-chain and tenant-guard static checks are included in the regression job.
 - Important limitation: migrations have not been applied to a live PostgreSQL database; there has been no DB-backed integration/E2E test or production deployment. These are release blockers, not completed work. Transport student/parent/driver app views and the Teacher, Student and Parent app phases remain subsequent work.
+
+
+## Build 1.67 — School announcements and portal audience feed (2026-12-08)
+- Added School Admin announcement composer with title, message, optional expiry and audience targeting: all portal users, students, teachers, parents, or one class.
+- Added publish/unpublish controls and audit events. Class-targeted notices validate that the class belongs to the same school; class history is protected from accidental class deletion.
+- Added a portal feed endpoint for Teacher, Student and Parent accounts. Class-targeted announcements are visible only to teachers assigned to that class, students enrolled in it, and parents linked to children in it. Expired/unpublished notices are excluded.
+- Super Admin can enable/disable the School Announcements module. The module policy is enforced for both School Admin APIs and portal feed access.
+- This is an in-app feed only. No SMS, WhatsApp, email delivery, paid push provider or external notification service is used. Flutter app screens still need to consume the feed in their respective app phases.
+- GitHub Actions run 48061646380 passed admin regressions, Next.js build, and NestJS API/Prisma Client build for commit 7ed7ec3af7456c29dba3a65799d4cdc582541b93.
+- PostgreSQL migrations remain unexecuted against a real database. Database-backed integration/E2E tests, backup/restore verification and production deployment are still required before onboarding schools.
