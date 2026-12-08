@@ -276,11 +276,15 @@ class _PortalHomeState extends State<PortalHome> {
     _SectionTitle(tr('School announcements', 'اسکول کے اعلانات')),
     ..._announcements.take(10).map((entry) {
       final item = Map<String, dynamic>.from(entry as Map);
-      final className = (item['schoolClass'] as Map?)?['name'];
+      final className = (item['schoolClass'] as Map?)?['name']?.toString();
+      final body = item['body']?.toString() ?? '';
+      final audience = item['audience']?.toString() ?? '';
+      final audienceLabel = className == null ? audience : '$className · $audience';
+      final publishedAt = item['publishedAt']?.toString() ?? '';
       return Card(child: ListTile(
         leading: const Icon(Icons.campaign_outlined, color: _blue),
         title: Text(item['title']?.toString() ?? tr('Announcement', 'اعلان'), style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('${item['body'] ?? ''}\n${className == null ? item['audience'] ?? '' : '$className · ${item['audience'] ?? ''}'}\n${item['publishedAt'] ?? ''}'),
+        subtitle: Text('$body\n$audienceLabel\n$publishedAt'),
         isThreeLine: true,
       ));
     }),
