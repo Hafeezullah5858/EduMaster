@@ -16,13 +16,13 @@ export class TeachersController {
     return this.teachers.list(user.schoolId, includeInactive === 'true');
   }
   @Post() create(@CurrentUser() user: { schoolId: string; role: string }, @Body() dto: CreateTeacherDto) {
-    this.assertAdmin(user.role); return this.teachers.create(user.schoolId, dto);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.teachers.create(user.schoolId, dto);
   }
   @Put(':id') update(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateTeacherDto) {
-    this.assertAdmin(user.role); return this.teachers.update(user.schoolId, id, dto);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.teachers.update(user.schoolId, id, dto);
   }
   @Delete(':id') deactivate(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
-    this.assertAdmin(user.role); return this.teachers.deactivate(user.schoolId, id);
+    this.assertAdmin(user.role); this.assertSchoolContext(user.schoolId); return this.teachers.deactivate(user.schoolId, id);
   }
   private assertSchoolContext(schoolId?: string): asserts schoolId is string {
     if (!schoolId?.trim()) throw new ForbiddenException('A school-scoped account is required');
