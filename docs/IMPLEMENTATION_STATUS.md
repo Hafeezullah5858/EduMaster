@@ -319,3 +319,13 @@ Authentication event audit and Super Admin monitoring UI/API are now included. N
 - This is an in-app feed only. No SMS, WhatsApp, email delivery, paid push provider or external notification service is used. Flutter app screens still need to consume the feed in their respective app phases.
 - GitHub Actions run 48061646380 passed admin regressions, Next.js build, and NestJS API/Prisma Client build for commit 7ed7ec3af7456c29dba3a65799d4cdc582541b93.
 - PostgreSQL migrations remain unexecuted against a real database. Database-backed integration/E2E tests, backup/restore verification and production deployment are still required before onboarding schools.
+
+
+## Build 1.68 — Student App offline learning and transport views (2026-12-08)
+- Student portal data now uses encrypted, account-scoped local caching with a seven-day fallback window. Cached profile, overview, learning, notification and announcement data remain available during network loss; refresh/reopen retries synchronization.
+- Student homework text responses can be securely queued while offline and submitted on the next refresh/reopen after connectivity returns. Account switching clears the previous account's cache and queue; sign-out removes the active session while preserving same-account pending work.
+- Student exam results now show subject/date/percentage; homework shows due date, total marks, awarded marks and teacher feedback; fee invoices show payments and outstanding balance.
+- Added in-app School Announcements to the mobile portal feed. Added Student and Parent transport cards showing assigned route, vehicle, driver contact, pickup point and monthly fee.
+- Teacher mobile homework review now supports numeric grading in addition to feedback.
+- Added Flutter CI (Flutter 3.24.5): dependency resolution, `flutter analyze` and `flutter test`. GitHub Actions run 48063998974 passed all four jobs: Admin Regression, Next.js build, NestJS/Prisma build and Flutter analysis/tests. The mobile test suite reports four passing tests.
+- Remaining app work: Parent app still needs its own timetable, homework and results views; Teacher offline attendance capture/sync and role-specific mobile end-to-end verification remain to be audited. Signed Android/iOS builds, store configuration and live-backend testing are not complete.
