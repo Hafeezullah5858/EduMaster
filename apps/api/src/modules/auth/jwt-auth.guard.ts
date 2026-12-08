@@ -14,6 +14,7 @@ export class JwtAuthGuard implements CanActivate {
   private moduleKeyForPath(rawPath: string): string | null {
     const path = rawPath.split('?')[0].replace(/^\/api\/v[0-9]+\//, '').replace(/^\//, '');
     if (path.startsWith('students')) return 'students';
+    if (path.startsWith('admissions')) return 'admissions';
     if (path.startsWith('teachers')) return 'teachers';
     if (path.startsWith('guardians')) return 'parents';
     if (path.startsWith('attendance')) return 'attendance';
