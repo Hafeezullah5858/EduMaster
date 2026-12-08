@@ -246,3 +246,9 @@ Fee voucher and payment status updates are stored in the database and displayed 
 The School Admin portal now includes employee records, monthly payroll preparation/finalization and manual salary-payment recording, plus a chart of accounts, balanced double-entry journal posting, account ledgers and trial balance. Posted journals are immutable and corrections require a reversing entry. These modules are school-scoped and controlled by Super Admin module policies. No payment gateway is used. See `docs/IMPLEMENTATION_STATUS.md` for build verification and outstanding production blockers.
 
 **Release status:** this remains an upgrade branch, not a live production deployment. Real PostgreSQL migration execution, database-backed integration/E2E tests, remaining Admin reporting/homework workflows, and the later mobile-app phases are still required.
+
+
+## Build 1.66 — Homework, reports and admin completion work
+School Admin now has homework assignment management and grading, individual student report cards, class exam rankings and CSV exports. The HR module supports employee lifecycle management and manual payroll payment methods; Accounting includes double-entry journals and trial balances. Admissions is also covered by Super Admin module controls. See `docs/IMPLEMENTATION_STATUS.md` for CI verification and the remaining database/deployment blockers.
+
+**Production status:** this feature branch is not yet a live release. PostgreSQL migrations still require a backed-up target database and runtime verification; database integration/E2E testing and the later Teacher, Student and Parent app work remain outstanding.
