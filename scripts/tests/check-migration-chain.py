@@ -66,7 +66,7 @@ for model_match in re.finditer(r'model\s+(\w+)\s*\{(.*?)\n\}', schema, re.S):
 
 checks = {
     "Prisma schema has no duplicate model field declarations": not duplicate_model_fields,
-    "Prisma schema contains 43 models": model_count == 43,
+    "Prisma schema contains 48 models": model_count == 48,
     "Prisma schema contains eleven enums": len(enum_names) == 11,
     "migration directories are present": len(folders) >= 1,
     "Prisma migration lock declares PostgreSQL": (migrations / "migration_lock.toml").is_file() and 'provider = "postgresql"' in (migrations / "migration_lock.toml").read_text(),
