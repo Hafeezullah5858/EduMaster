@@ -3,20 +3,31 @@
 Bilingual English/Urdu school and college management platform, designed as a multi-tenant SaaS product.
 
 ## Current delivery status
-This source package contains the product foundation plus the latest implementation milestone:
-- Next.js web portal shell with English/Urdu language toggle and RTL
-- Flutter mobile starter with English/Urdu locale support
-- NestJS API with health endpoint, authentication and Super Admin operational-alert API (list/filter/acknowledge/resolve)
-- PostgreSQL + Prisma data model for schools, users, memberships, subscriptions, academic years, classes, students, attendance, fee invoices and payments
-- JWT authentication, password hashing, school membership authorization scaffolding
-- School-scoped student CRUD API scaffolding
-- Fee invoice and payment APIs with school scoping, role checks, transaction-safe balance validation, and partial/paid status updates
-- School-scoped class list/create API with administrator role checks and per-school class-name uniqueness in the Prisma schema
-- API startup refusal when the JWT signing secret is missing or weak; stricter attendance date validation
-- Docker Compose for PostgreSQL
 
-**This is an incremental development build, not a production-complete ERP.** Several modules are represented in the database schema and API structure but still need full UI workflows, validation, automated tests, payment gateway integration, deployment configuration, security review and end-to-end verification. Do not onboard paying schools until the production readiness checklist is completed.
+The active development source is on the `edumaster-admin-upgrade` branch. It is a substantially expanded multi-tenant ERP implementation, but it is **not yet certified for production or live school onboarding**.
 
+### Implemented source scope
+- Super Admin control plane: school registry, plans/subscriptions, manually recorded subscription payments, invitations, platform/school module controls, user administration, MFA, session revocation, audit exports, operational alerts, support, announcements, settings and health checks.
+- School Admin workflows: admissions and approval, students, teachers, guardians and guardian links, classes, subjects, teacher assignments, timetable, exams/results, attendance, fee vouchers and manual payments, homework/grading, library circulation, transport, HR attendance/leave/payroll, accounting journals, school announcements and reports.
+- Teacher, Student and Parent portals: individual school-issued access-code login, role-scoped profiles and workflows, homework submission/review, results, attendance, linked-child views, parent-teacher messaging, announcements and in-app notifications.
+- In-app notification delivery uses the application/database only. No SMS, WhatsApp, paid push service or payment gateway is part of the agreed scope; fee payments and SaaS subscription payments are recorded manually by authorized administrators.
+- Flutter has separate Teacher, Student and Parent Android flavors and iOS schemes, with English/Urdu support. Limited offline queues exist for student homework and teacher attendance.
+- PostgreSQL/Prisma schema and additive migrations, tenant-scope guard migrations, backup/restore scripts, deployment templates and static regression checks are included.
+
+### Repository verification snapshot
+- 21 API module directories, 51 Prisma models, 33 migration folders and 53 Python static regression scripts are present on the development branch.
+- GitHub Actions has completed successful Next.js and NestJS builds, Flutter analysis/tests, and Android/iOS **debug / unsigned** build jobs on recent revisions. The complete static regression job is being repaired and must pass on the latest commit before this snapshot can be treated as verified.
+- Build success and source-level checks do not prove live PostgreSQL migration correctness, tenant isolation under real database execution, complete end-to-end workflows, or production readiness.
+
+### Outstanding release gates
+- Run the full static suite cleanly, then add/complete API integration and end-to-end tests against a disposable PostgreSQL database.
+- Execute and verify the entire migration chain from an empty database and a representative upgrade database; review tenant constraints and add PostgreSQL Row-Level Security where appropriate.
+- Finish student file/attachment submission and learning-material downloads; improve offline retry, conflict resolution and manual recovery.
+- Complete mobile UI/accessibility/device testing, confirm final app identifiers and branding, and create signed release builds with the owner's store credentials.
+- Run dependency/vulnerability scanning, privacy and legal review, backup/restore drills, load testing, monitoring and an independent security review.
+- Configure the owner's production domain, hosting/database account and secrets. No live server, domain, production database or production credentials are connected by this repository.
+
+Do not onboard paying schools or describe this build as production-ready until the release gates above pass.
 ## Stack
 - Web: Next.js 14 / React
 - API: NestJS / TypeScript
