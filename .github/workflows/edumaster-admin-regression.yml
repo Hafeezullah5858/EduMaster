@@ -20,6 +20,8 @@ jobs:
           python-version: '3.12'
       - name: Run admin regression checks
         run: |
+          python scripts/tests/check-migration-chain.py
+          python scripts/tests/check-tenant-guard-migration.py
           python scripts/tests/check-academic-admin-validation.py
           python scripts/tests/check-academic-school-context.py
           python scripts/tests/check-admin-route-ids.py
