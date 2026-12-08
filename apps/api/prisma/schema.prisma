@@ -397,12 +397,14 @@ model Homework {
   instructions String
   dueDate DateTime?
   attachmentUrl String?
+  totalMarks Decimal @default(100) @db.Decimal(8,2)
+  isActive Boolean @default(true)
   createdAt DateTime @default(now())
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   schoolClass SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
   teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   submissions HomeworkSubmission[]
-  @@index([schoolId, classId, dueDate])
+  @@index([schoolId, classId, isActive, dueDate])
   @@map("homeworks")
 }
 
@@ -415,6 +417,7 @@ model HomeworkSubmission {
   submittedAt DateTime @default(now())
   teacherFeedback String?
   gradedAt DateTime?
+  obtainedMarks Decimal? @db.Decimal(8,2)
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   homework Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
