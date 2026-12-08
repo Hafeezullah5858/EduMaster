@@ -122,7 +122,8 @@ class PortalApi {
 
   Future<void> queuePendingHomework(String homeworkId, String responseText) async {
     final raw = await _storage.read(key: 'pendingHomeworkQueue');
-    final queue = raw == null ? <dynamic>[] : (jsonDecode(raw) as List);
+    List<dynamic> queue = <dynamic>[];
+    if (raw != null) { try { queue = jsonDecode(raw) as List; } catch (_) { queue = <dynamic>[]; } }
     queue.removeWhere((item) => item is Map && item['homeworkId'] == homeworkId);
     queue.add({'homeworkId': homeworkId, 'responseText': responseText, 'queuedAt': DateTime.now().toUtc().toIso8601String()});
     await _storage.write(key: 'pendingHomeworkQueue', value: jsonEncode(queue));
@@ -137,7 +138,9 @@ class PortalApi {
   Future<int> syncPendingHomework() async {
     final raw = await _storage.read(key: 'pendingHomeworkQueue');
     if (raw == null) return 0;
-    final queue = (jsonDecode(raw) as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    List<Map<String, dynamic>> queue;
+    try { queue = (jsonDecode(raw) as List).map((item) => Map<String, dynamic>.from(item as Map)).toList(); }
+    catch (_) { await _storage.delete(key: 'pendingHomeworkQueue'); return 0; }
     final remaining = <Map<String, dynamic>>[];
     var synced = 0;
     for (var index = 0; index < queue.length; index++) {
