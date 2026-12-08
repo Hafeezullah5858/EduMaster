@@ -20,6 +20,7 @@ export class JwtAuthGuard implements CanActivate {
     if (path.startsWith('classes')) return 'classes';
     if (path.startsWith('fees')) return 'fees';
     if (path.startsWith('library')) return 'library';
+    if (path.startsWith('transport')) return 'transport';
     if (path.startsWith('academic-admin/subjects') || path.startsWith('academic-admin/teacher-assignments')) return 'classes';
     if (path.startsWith('academic-admin/timetable')) return 'timetable';
     if (path.startsWith('academic-admin/exams') || path.startsWith('academic-admin/results')) return 'exams';
