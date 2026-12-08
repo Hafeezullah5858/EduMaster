@@ -61,7 +61,9 @@ export class HrPayrollService {
       const item = await tx.payrollItem.findFirst({ where: { id: itemId, runId, schoolId }, select: { id: true, paidAt: true, netSalary: true } });
       if (!item) throw new NotFoundException('Payroll item not found in this run');
       if (item.paidAt) throw new ConflictException('This payroll item has already been paid');
-      const updated = await tx.payrollItem.update({ where: { id: itemId }, data: { paidAt, paymentMethod: dto.paymentMethod, paymentReference: dto.paymentReference?.trim() || null } });
+      const changed = await tx.payrollItem.updateMany({ where: { id: itemId, runId, schoolId, paidAt: null }, data: { paidAt, paymentMethod: dto.paymentMethod, paymentReference: dto.paymentReference?.trim() || null } });
+      if (!changed.count) throw new ConflictException('This payroll item was paid by another request; refresh the payroll run');
+      const updated = await tx.payrollItem.findUniqueOrThrow({ where: { id: itemId } });
       await tx.platformAuditLog.create({ data: { actorUserId, action: 'payroll.payment.recorded', entityType: 'payroll_item', entityId: itemId, metadata: { schoolId, runId, amount: item.netSalary.toString(), paymentMethod: dto.paymentMethod } } });
       return updated;
     });
