@@ -1,0 +1,41 @@
+
+name: Extract EduMaster ZIP
+
+on:
+  push:
+    paths:
+      - "EduMaster_Build_1.64_InApp_Notifications_Consolidated.zip"
+      - ".github/workflows/extract-edumaster.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project files
+        run: |
+          ZIP="EduMaster_Build_1.64_InApp_Notifications_Consolidated.zip"
+          mkdir -p /tmp/edumaster-unzip
+          unzip -q "$ZIP" -d /tmp/edumaster-unzip
+          APPS_DIR="$(find /tmp/edumaster-unzip -type d -name apps -print -quit)"
+          if [ -z "$APPS_DIR" ]; then
+            echo "Project apps folder not found"
+            exit 1
+          fi
+          SRC="$(dirname "$APPS_DIR")"
+          cp -a "$SRC"/. .
+          rm -rf .git
+
+      - name: Commit extracted source
+        run: |
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --cached --quiet || git commit -m "Extract EduMaster Build 1.64 source"
+          git push
