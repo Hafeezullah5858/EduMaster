@@ -272,6 +272,21 @@ class _PortalHomeState extends State<PortalHome> {
       if (widget.role == 'PARENT') _parentContent(),
       const SizedBox(height: 24), Center(child: Text('EduMaster · ${tr('School & College Management', 'اسکول اور کالج مینجمنٹ')}', style: const TextStyle(color: Colors.black45))),
     ]))));
+  Widget _announcementsContent() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _SectionTitle(tr('School announcements', 'اسکول کے اعلانات')),
+    ..._announcements.take(10).map((entry) {
+      final item = Map<String, dynamic>.from(entry as Map);
+      final className = (item['schoolClass'] as Map?)?['name'];
+      return Card(child: ListTile(
+        leading: const Icon(Icons.campaign_outlined, color: _blue),
+        title: Text(item['title']?.toString() ?? tr('Announcement', 'اعلان'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text('${item['body'] ?? ''}\n${className == null ? item['audience'] ?? '' : '$className · ${item['audience'] ?? ''}'}\n${item['publishedAt'] ?? ''}'),
+        isThreeLine: true,
+      ));
+    }),
+    const SizedBox(height: 10),
+  ]);
+
   Widget _notificationsContent() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Row(children: [Expanded(child: _SectionTitle(tr('Notifications', 'اطلاعات'))), if (_unreadNotifications > 0) TextButton(onPressed: _markAllNotificationsRead, child: Text(tr('Mark all read', 'سب کو پڑھا ہوا کریں')))]),
     Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
