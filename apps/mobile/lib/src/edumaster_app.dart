@@ -36,7 +36,7 @@ class PortalApiException implements Exception {
 }
 
 class PortalApi {
-  static bool isNetworkError(Object error) => error is SocketException || error is TimeoutException || error is http.ClientException;
+  static bool isNetworkError(Object error) => error is SocketException || error is TimeoutException || error is http.ClientException || (error is PortalApiException && error.statusCode >= 500);
 
   Future<String> _cacheKey(String path) async {
     final owner = await _storage.read(key: 'portalCacheOwner') ?? 'default';
