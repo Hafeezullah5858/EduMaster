@@ -280,7 +280,7 @@ class _PortalHomeState extends State<PortalHome> {
           : widget.role == 'TEACHER'
               ? api.getCached('/portal/teacher/profile')
               : Future<Map<String, dynamic>>.value({});
-      final notificationsFuture = widget.role == 'STUDENT' || widget.role == 'PARENT'
+      final notificationsFuture = widget.role == 'STUDENT' || widget.role == 'PARENT' || widget.role == 'TEACHER'
           ? api.getCached('/portal/notifications')
           : Future<Map<String, dynamic>>.value({});
       final announcementsFuture = api.getListCached('/portal/announcements').catchError((_) => <String, dynamic>{'items': <dynamic>[], '_offlineCache': false});
