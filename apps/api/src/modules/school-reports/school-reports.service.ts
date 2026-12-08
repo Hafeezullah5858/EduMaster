@@ -56,7 +56,7 @@ export class SchoolReportsService {
     const ranked=students.map(student=>({student,obtainedMarks:byStudent.get(student.id)?.obtainedMarks??null,remarks:byStudent.get(student.id)?.remarks??null,percentage:byStudent.has(student.id)?(Number(byStudent.get(student.id)!.obtainedMarks)/Number(exam.totalMarks)*100).toFixed(2):null})).sort((a,b)=>(Number(b.obtainedMarks??-1)-Number(a.obtainedMarks??-1))||a.student.admissionNo.localeCompare(b.student.admissionNo));
     let rank=0;let previous:number|null=null;
     const rows=ranked.map((row,index)=>{const score=row.obtainedMarks===null?null:Number(row.obtainedMarks);if(score!==null&&score!==previous)rank=index+1;if(score!==null)previous=score;return {...row,rank:score===null?null:rank};});
-    return {exam:{id:exam.id,title:exam.title,date:exam.examDate,className:exam.schoolClass.name,subject:exam.subject.name,totalMarks:exam.totalMarks},summary:{students:students.length,graded:results.length,notGraded:students.length-results.length},rows};
+    return {exam:{id:exam.id,title:exam.title,date:exam.examDate,className:exam.schoolClass.name,subject:exam.subject.name,totalMarks:exam.totalMarks},summary:{students:students.length,graded:rows.filter(x=>x.obtainedMarks!==null).length,notGraded:rows.filter(x=>x.obtainedMarks===null).length},rows};
   }
   async exportClassExamCsv(schoolId:string,examId:string) {
     const report=await this.classExamResults(schoolId,examId);
