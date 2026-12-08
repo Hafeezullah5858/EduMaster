@@ -68,6 +68,7 @@ export class PortalService {
       select: {
         id: true, admissionNo: true, firstName: true, lastName: true, classId: true,
         schoolClass: { select: { name: true } },
+        transportAssignment: { select: { isActive: true, pickupPoint: true, monthlyFee: true, startDate: true, endDate: true, vehicle: { select: { vehicleNo: true, registrationNo: true, driverName: true, driverPhone: true, route: { select: { name: true, description: true } } } } } },
         attendance: { orderBy: { attendanceDate: 'desc' }, take: 20, select: { attendanceDate: true, status: true } },
         invoices: { orderBy: { dueDate: 'desc' }, take: 20, select: { id: true, invoiceNo: true, amount: true, dueDate: true, status: true, payments: { select: { amount: true, paidAt: true, method: true } } } },
       },
@@ -84,7 +85,7 @@ export class PortalService {
       select: {
         id: true, guardianCode: true, fullName: true,
         students: { where: { student: { schoolId } }, select: { relationship: true, isPrimary: true, student: {
-          select: { id: true, admissionNo: true, firstName: true, lastName: true, schoolClass: { select: { name: true, teacherAssignments: { where: { schoolId }, select: { teacher: { select: { id: true, firstName: true, lastName: true } } } } } }, attendance: { orderBy: { attendanceDate: 'desc' }, take: 10, select: { attendanceDate: true, status: true } }, invoices: { orderBy: { dueDate: 'desc' }, take: 10, select: { id: true, invoiceNo: true, amount: true, dueDate: true, status: true, payments: { select: { amount: true, paidAt: true } } } } },
+          select: { id: true, admissionNo: true, firstName: true, lastName: true, schoolClass: { select: { name: true, teacherAssignments: { where: { schoolId }, select: { teacher: { select: { id: true, firstName: true, lastName: true } } } } } }, transportAssignment: { select: { isActive: true, pickupPoint: true, monthlyFee: true, startDate: true, endDate: true, vehicle: { select: { vehicleNo: true, registrationNo: true, driverName: true, driverPhone: true, route: { select: { name: true, description: true } } } } } }, attendance: { orderBy: { attendanceDate: 'desc' }, take: 10, select: { attendanceDate: true, status: true } }, invoices: { orderBy: { dueDate: 'desc' }, take: 10, select: { id: true, invoiceNo: true, amount: true, dueDate: true, status: true, payments: { select: { amount: true, paidAt: true } } } } },
         } } },
       },
     });
