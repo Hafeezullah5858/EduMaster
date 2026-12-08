@@ -61,6 +61,6 @@ export class SchoolReportsService {
   async exportClassExamCsv(schoolId:string,examId:string) {
     const report=await this.classExamResults(schoolId,examId);
     const rows=[['Admission No','Student','Class','Subject','Exam','Obtained Marks','Total Marks','Percentage','Rank','Remarks'],...report.rows.map(r=>[r.student.admissionNo,r.student.firstName+' '+(r.student.lastName??''),report.exam.className,report.exam.subject,report.exam.title,r.obtainedMarks??'',report.exam.totalMarks,r.percentage??'',r.rank??'',r.remarks??''])];
-    return '\\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\\r\\n');
+    return '\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
   }
 }
