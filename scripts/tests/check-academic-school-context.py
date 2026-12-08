@@ -21,6 +21,10 @@ for label, method in routes.items():
     route = controller[start:end]
     checks[f'{label} requires school-scoped context'] = 'this.assertSchoolContext(u.schoolId)' in route
 checks['school context rejects missing or blank school IDs'] = "if (!schoolId?.trim()) throw new ForbiddenException('A school-scoped account is required')" in controller
+for module in ('teachers', 'guardians'):
+    source = (root / f'apps/api/src/modules/{module}/{module}.controller.ts').read_text()
+    checks[f'{module} controller rejects missing school context'] = "if (!schoolId?.trim()) throw new ForbiddenException('A school-scoped account is required')" in source
+    checks[f'{module} controller validates school context on every route'] = source.count('this.assertSchoolContext(user.schoolId)') >= (4 if module == 'teachers' else 6)
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)
 failed = [label for label, ok in checks.items() if not ok]
