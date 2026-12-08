@@ -22,33 +22,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run admin regression checks
-        run: |
-          python scripts/tests/check-migration-chain.py
-          python scripts/tests/check-tenant-guard-migration.py
-          python scripts/tests/check-academic-admin-validation.py
-          python scripts/tests/check-academic-school-context.py
-          python scripts/tests/check-admin-route-ids.py
-          python scripts/tests/check-admissions-validation.py
-          python scripts/tests/check-admissions-ui.py
-          python scripts/tests/check-fee-payment-concurrency.py
-          python scripts/tests/check-staff-guardian-ui.py
-          python scripts/tests/check-academic-admin-ui.py
-          python scripts/tests/check-library-module.py
-          python scripts/tests/check-transport-module.py
-          python scripts/tests/check-transport-ui.py
-          python scripts/tests/check-hr-payroll.py
-          python scripts/tests/check-accounting.py
-          python scripts/tests/check-homework-admin-grading.py
-          python scripts/tests/check-hr-attendance-leave.py
-          python scripts/tests/check-homework-admin.py
-          python scripts/tests/check-school-reports.py
-          python scripts/tests/check-school-announcements.py
-          python scripts/tests/check-parent-portal.py
-          python scripts/tests/check-teacher-offline.py
-          python scripts/tests/check-teacher-notifications.py
-          python scripts/tests/check-mobile-flavors.py
-          python scripts/tests/check-timetable-concurrency.py
+      - name: Run complete static regression suite
+        run: bash scripts/tests/run-static-suite.sh
 
   web-build:
     runs-on: ubuntu-latest
