@@ -115,7 +115,7 @@ export class PortalService {
     const [classes, timetable, homework] = await Promise.all([
       this.prisma.classTeacher.findMany({ where: { schoolId, teacherId: teacher.id }, select: { isClassLead: true, schoolClass: { select: { id: true, name: true, gradeLevel: true, _count: { select: { students: true } } } } } }),
       this.prisma.timetableEntry.findMany({ where: { schoolId, teacherId: teacher.id }, orderBy: [{ dayOfWeek: 'asc' }, { startsAt: 'asc' }], select: { dayOfWeek: true, startsAt: true, endsAt: true, room: true, subject: { select: { name: true } }, schoolClass: { select: { id: true, name: true } } } }),
-      this.prisma.homework.findMany({ where: { schoolId, teacherId: teacher.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, title: true, dueDate: true, totalMarks: true, schoolClass: { select: { name: true } } } }),
+      this.prisma.homework.findMany({ where: { schoolId, teacherId: teacher.id, isActive: true }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, title: true, dueDate: true, totalMarks: true, schoolClass: { select: { name: true } } } }),
     ]);
     return { classes, timetable, homework };
   }
