@@ -13,8 +13,8 @@ export class HrPayrollController {
     if (!['school_admin','super_admin'].includes(user.role)) throw new ForbiddenException('School administrator access required');
   }
   @Get('employees') employees(@CurrentUser() u: {schoolId?:string;role:string}, @Query('includeInactive') inactive?:string) { this.assertAdmin(u); return this.service.listEmployees(u.schoolId,inactive==='true'); }
-  @Post('employees') createEmployee(@CurrentUser() u:{schoolId?:string;role:string},@Body() d:CreateEmployeeDto){this.assertAdmin(u);return this.service.createEmployee(u.schoolId,d);}
-  @Patch('employees/:id') updateEmployee(@CurrentUser() u:{schoolId?:string;role:string},@Param('id',new ParseUUIDPipe()) id:string,@Body() d:UpdateEmployeeDto){this.assertAdmin(u);return this.service.updateEmployee(u.schoolId,id,d);}
+  @Post('employees') createEmployee(@CurrentUser() u:{schoolId?:string;role:string;sub:string},@Body() d:CreateEmployeeDto){this.assertAdmin(u);return this.service.createEmployee(u.schoolId,u.sub,d);}
+  @Patch('employees/:id') updateEmployee(@CurrentUser() u:{schoolId?:string;role:string;sub:string},@Param('id',new ParseUUIDPipe()) id:string,@Body() d:UpdateEmployeeDto){this.assertAdmin(u);return this.service.updateEmployee(u.schoolId,id,u.sub,d);}
   @Get('runs') runs(@CurrentUser() u:{schoolId?:string;role:string}){this.assertAdmin(u);return this.service.listPayrollRuns(u.schoolId);}
   @Post('runs') createRun(@CurrentUser() u:{schoolId?:string;role:string;sub:string},@Body() d:CreatePayrollRunDto){this.assertAdmin(u);return this.service.createPayrollRun(u.schoolId,u.sub,d);}
   @Post('runs/:id/finalize') finalize(@CurrentUser() u:{schoolId?:string;role:string;sub:string},@Param('id',new ParseUUIDPipe()) id:string){this.assertAdmin(u);return this.service.finalizePayrollRun(u.schoolId,id,u.sub);}
