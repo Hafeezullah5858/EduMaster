@@ -81,7 +81,7 @@ export class PortalController {
 
   @Post('teacher/homework/feedback') homeworkFeedback(@CurrentUser() user: PortalUser, @Body() dto: HomeworkFeedbackDto) {
     if (user.role !== 'teacher') throw new ForbiddenException('Teacher portal access required');
-    return this.portal.homeworkFeedback(user.sub, user.schoolId, dto.submissionId, dto.feedback);
+    return this.portal.homeworkFeedback(user.sub, user.schoolId, dto.submissionId, dto.feedback, dto.obtainedMarks);
   }
 
   @Get('teacher/profile') teacherProfile(@CurrentUser() user: PortalUser) {
