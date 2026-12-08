@@ -16,7 +16,7 @@ For Android emulator development, the default API host is `http://10.0.2.2:4000/
 - Shared role-specific login, secure token storage and English/Urdu direction support.
 - Student: profile, attendance, fee invoices and payment summaries, assigned route/vehicle/driver/pickup-point details, timetable, homework, submission status, numeric homework marks/teacher feedback, exam results and in-app notifications.
 - Student offline support: encrypted local cache for portal data (up to seven days), offline homework submission queue and sync on the next app refresh/reopen after connectivity returns. Account switching clears the previous account's cached data and queue; sign-out removes the active session while retaining encrypted same-account cache and pending work.
-- Teacher: profile, assigned classes, timetable, homework publishing/review, attendance entry, marks entry and guardian messaging.
+- Teacher: profile, assigned classes, timetable, homework publishing/review and numeric grading, attendance entry with encrypted offline queue/sync, marks entry and guardian messaging.
 - Parent: linked children, each child's timetable, homework/submission/grade status, exam results, attendance, fee invoice/payment summaries, assigned route/vehicle/driver/pickup-point details, teacher messaging, notifications and announcements.
 - School announcements: role- and class-targeted in-app feed for Student, Teacher and Parent portals.
 - No SMS, WhatsApp, paid push provider or external notification service is used.
@@ -25,7 +25,7 @@ For Android emulator development, the default API host is `http://10.0.2.2:4000/
 
 - Student and Parent UI refinements and full end-to-end verification of all role-specific workflows.
 - Student file/attachment submission and learning-material download workflows.
-- Offline conflict/retry UX and manual queue recovery for server-side validation failures.
+- Offline conflict/retry UX and manual queue recovery for server-side validation failures (both Student homework and Teacher attendance queues are currently synced on refresh/reopen).
 - App-specific Android application IDs, iOS bundle IDs/schemes, signing, launcher assets, privacy disclosures and store release configuration.
 - Real PostgreSQL migration and DB-backed API integration/E2E verification. No production server/domain is configured in this repository yet.
 
