@@ -52,7 +52,7 @@ export class SuperAdminService {
     { key: 'classes', label: 'Classes & Subjects' }, { key: 'timetable', label: 'Timetable' },
     { key: 'homework', label: 'Homework' }, { key: 'exams', label: 'Examinations' },
     { key: 'fees', label: 'Fees & Accounts' }, { key: 'library', label: 'Library' }, { key: 'transport', label: 'Transport' }, { key: 'hr_payroll', label: 'HR & Payroll' }, { key: 'accounting', label: 'Accounting & Ledger' }, { key: 'reports', label: 'Reports' },
-    { key: 'messaging', label: 'Messaging' }, { key: 'teacher_app', label: 'Teacher App' },
+    { key: 'announcements', label: 'School Announcements' }, { key: 'messaging', label: 'Messaging' }, { key: 'teacher_app', label: 'Teacher App' },
     { key: 'student_app', label: 'Student App' }, { key: 'parent_app', label: 'Parent App' },
   ] as const;
 
