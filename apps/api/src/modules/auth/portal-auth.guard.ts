@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { Request } from 'express';
 
 export interface PortalRequest extends Request {
   user?: { sub: string; schoolId: string; role: string; portal: true };
