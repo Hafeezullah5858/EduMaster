@@ -8,6 +8,8 @@ on:
       - 'apps/mobile/lib/**'
       - 'apps/mobile/pubspec.yaml'
       - 'scripts/mobile/configure_native_names.py'
+      - 'scripts/mobile/configure_android_flavors.py'
+      - 'scripts/mobile/configure_ios_flavors.rb'
       - '.github/workflows/generate-mobile-platforms.yml'
 
 permissions:
@@ -36,6 +38,12 @@ jobs:
           fi
       - name: Set app display names
         run: python3 scripts/mobile/configure_native_names.py
+      - name: Configure Android role flavors
+        run: python3 scripts/mobile/configure_android_flavors.py
+      - name: Configure iOS role schemes and bundle IDs
+        run: |
+          gem install xcodeproj --no-document
+          ruby scripts/mobile/configure_ios_flavors.rb
       - name: Commit generated native projects
         run: |
           git config user.name "github-actions[bot]"
