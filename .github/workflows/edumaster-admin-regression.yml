@@ -1,5 +1,9 @@
 name: EduMaster Admin Upgrade Regression
 
+concurrency:
+  group: edumaster-regression-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
