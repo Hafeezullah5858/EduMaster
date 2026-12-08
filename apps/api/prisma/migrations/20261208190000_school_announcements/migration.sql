@@ -19,7 +19,7 @@ CREATE TABLE "school_announcements" (
 CREATE INDEX "school_announcements_schoolId_isPublished_publishedAt_idx" ON "school_announcements"("schoolId","isPublished","publishedAt");
 CREATE INDEX "school_announcements_schoolId_audience_classId_idx" ON "school_announcements"("schoolId","audience","classId");
 ALTER TABLE "school_announcements" ADD CONSTRAINT "school_announcements_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "schools"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "school_announcements" ADD CONSTRAINT "school_announcements_classId_fkey" FOREIGN KEY ("classId") REFERENCES "school_classes"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "school_announcements" ADD CONSTRAINT "school_announcements_classId_fkey" FOREIGN KEY ("classId") REFERENCES "school_classes"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 CREATE OR REPLACE FUNCTION enforce_school_announcement_tenant() RETURNS trigger AS $func$
 BEGIN
