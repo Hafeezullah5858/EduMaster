@@ -150,13 +150,15 @@ END;
 $$ LANGUAGE plpgsql;
 CREATE TRIGGER journal_entries_immutable BEFORE UPDATE OR DELETE ON "journal_entries" FOR EACH ROW EXECUTE FUNCTION prevent_posted_journal_mutation();
 
-CREATE OR REPLACE FUNCTION prevent_posted_journal_line_mutation() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION prevent_posted_journal_line_mutation() RETURNS trigger AS $
+DECLARE target_entry_id UUID;
 BEGIN
-  IF EXISTS (SELECT 1 FROM journal_entries e WHERE e.id = COALESCE(OLD."entryId", NEW."entryId") AND e."status" = 'POSTED') THEN
+  IF TG_OP = 'DELETE' THEN target_entry_id := OLD."entryId"; ELSE target_entry_id := NEW."entryId"; END IF;
+  IF EXISTS (SELECT 1 FROM journal_entries e WHERE e.id = target_entry_id AND e."status" = 'POSTED') THEN
     RAISE EXCEPTION 'Lines of posted journal entries are immutable; use a reversing entry' USING ERRCODE = '23514';
   END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$ LANGUAGE plpgsql;
 CREATE TRIGGER journal_lines_immutable BEFORE UPDATE OR DELETE ON "journal_lines" FOR EACH ROW EXECUTE FUNCTION prevent_posted_journal_line_mutation();
