@@ -5,10 +5,30 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-enum UserStatus { INVITED ACTIVE SUSPENDED }
-enum SchoolStatus { TRIAL ACTIVE SUSPENDED CANCELLED }
-enum SubscriptionStatus { TRIAL ACTIVE PAST_DUE CANCELLED EXPIRED }
-enum AttendanceStatus { PRESENT ABSENT LATE LEAVE }
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+enum SchoolStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+}
 
 model School {
   id String @id @default(uuid()) @db.Uuid
@@ -419,7 +439,11 @@ model ExamResult {
   @@map("exam_results")
 }
 
-enum PortalRole { STUDENT TEACHER PARENT }
+enum PortalRole {
+  STUDENT
+  TEACHER
+  PARENT
+}
 
 model PortalAccount {
   id String @id @default(uuid()) @db.Uuid
