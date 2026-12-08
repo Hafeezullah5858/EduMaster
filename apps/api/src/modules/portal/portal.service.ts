@@ -95,7 +95,7 @@ export class PortalService {
   async studentLearning(accountId: string, schoolId: string) {
     const account = await this.prisma.portalAccount.findFirst({ where: { id: accountId, schoolId, role: 'STUDENT', isActive: true, revokedAt: null }, select: { studentId: true } });
     if (!account?.studentId) throw new NotFoundException('Student profile is not linked');
-    const student = await this.prisma.student.findFirst({ where: { id: account.studentId, schoolId, isActive: true }, select: { classId: true } });
+    const student = await this.prisma.student.findFirst({ where: { id: account.studentId, schoolId, isActive: true }, select: { id: true, classId: true } });
     if (!student) throw new NotFoundException('Active student profile not found');
     if (!student.classId) return { timetable: [], homework: [], exams: [], results: [] };
     const [timetable, homework, exams, results] = await Promise.all([
