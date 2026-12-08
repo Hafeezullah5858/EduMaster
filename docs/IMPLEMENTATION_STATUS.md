@@ -338,3 +338,13 @@ Authentication event audit and Super Admin monitoring UI/API are now included. N
 - No SMS, WhatsApp, email delivery or paid push provider was added.
 - GitHub Actions run 48065698028 passed all four jobs: admin regressions, Next.js build, NestJS/Prisma build and Flutter analysis/tests.
 - These are source/CI verified workflows only. Live PostgreSQL migration execution, DB-backed integration/E2E, multi-device offline conflict tests, signed Android/iOS builds and store release configuration remain outstanding.
+
+
+## Build 1.70 — HR/payroll, accounting and homework administration (2026-12-08)
+- School Admin HR & Payroll includes employee registration, payroll draft generation, finalization and manually recorded salary payments. Payroll uses decimal-safe cents calculations, unique employee-per-run constraints, audited finalization/payment events and atomic duplicate-payment protection.
+- Accounting includes school-specific chart of accounts, balanced double-entry journals, account ledgers and trial balance. Posted journals are immutable; database deferred constraints verify non-zero equal debit/credit totals at transaction commit. Corrections require a reversing entry.
+- Homework administration includes class/teacher assignment, due dates, configurable total marks, active/archive lifecycle, submission review and numeric grading with feedback. Teacher portal grading can record marks; student portal excludes archived work; report cards include graded homework results. Database constraints prevent scores exceeding the assignment total.
+- Existing student report-card and class-exam ranking/CSV reporting workflows remain in the School Admin Reports module.
+- New regression coverage was added for HR/payroll, accounting and homework administration. GitHub Actions run 48075875209 confirmed Next.js web build and NestJS/Prisma Client generation/build succeeded; the first admin-regression attempt failed only because the new test expected handler names from an intermediate duplicate UI, which was removed in favour of the existing form-based UI and the test expectation corrected. Run 48075966921 is queued to verify the corrected suite and latest code.
+- No real PostgreSQL migrations have been applied and no DB-backed integration/E2E tests have run. Payroll/accounting records remain manual; no online payment gateway or paid external notification service was added.
+- Admin release blockers remain: run the complete latest CI suite, execute migrations against a disposable PostgreSQL database, add DB-backed integration/E2E coverage, and finish any remaining academic/financial workflow audit before production release.
