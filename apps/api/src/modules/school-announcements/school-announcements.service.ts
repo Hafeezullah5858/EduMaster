@@ -13,7 +13,7 @@ export class SchoolAnnouncementsService {
     if(dto.classId){const klass=await this.prisma.schoolClass.findFirst({where:{id:dto.classId,schoolId},select:{id:true}});if(!klass)throw new NotFoundException('Class not found in this school');}
     const expiresAt=dto.expiresAt?new Date(dto.expiresAt):null;
     if(expiresAt&&expiresAt<=new Date())throw new BadRequestException('Expiry must be in the future');
-    const row=await this.prisma.schoolAnnouncement.create({data:{schoolId,createdByUserId,title:dto.title.trim(),body:dto.body.trim(),audience:dto.audience as any,classId:dto.classId??null,expiresAt},include:{schoolClass:{select:{id:true,name:true}}}});
+    const row=await this.prisma.schoolAnnouncement.create({data:{schoolId,createdByUserId:actorUserId,title:dto.title.trim(),body:dto.body.trim(),audience:dto.audience as any,classId:dto.classId??null,expiresAt},include:{schoolClass:{select:{id:true,name:true}}}});
     await this.prisma.platformAuditLog.create({data:{actorUserId,action:'school.announcement.created',entityType:'school_announcement',entityId:row.id,metadata:{schoolId,audience:dto.audience,classId:dto.classId??null}}});
     return row;
   }
