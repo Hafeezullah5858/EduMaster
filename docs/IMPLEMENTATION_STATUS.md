@@ -3,7 +3,8 @@
 ## Admin upgrade verification — 2026-12-08
 - School Admin web workflows now include admissions intake/review, student/teacher/guardian management, guardian-student linking, class and subject setup, class-teacher assignment, weekly timetable, exam creation and result entry.
 - Admission approval atomically creates the student and a school-scoped primary guardian profile/link. Guardian portal access codes still require the School Admin to issue a separate individual code.
-- Library module now includes school-scoped book catalogue CRUD, inventory counts, book issue/return, due-date and overdue filtering. Issuing and returning copies update inventory inside Serializable transactions; a book cannot be deactivated while copies remain on loan.
+- Library module now includes school-scoped book catalogue CRUD, inventory counts, book issue/return, due-date and overdue filtering. Issuing, returning and deactivating books use Serializable transactions; a book cannot be deactivated while copies remain on loan. Database checks enforce copy counts, non-negative fines and same-school book/student references.
+- Transport module now includes school-scoped route and vehicle registration, driver details, student pickup assignments, monthly transport charges and soft deactivation. Assignment capacity is checked inside Serializable transactions; database triggers enforce same-school route, vehicle and student references.
 - Fee payments and timetable writes use Serializable transactions to protect balances and scheduling from concurrent writes. Academic write routes and Teacher/Guardian routes require school context; resource IDs are UUID-validated.
 - Prisma schema generator/enums and missing AdmissionApplication inverse relations were corrected. The Library schema and additive migration are included.
 - GitHub Actions verification: Admin regression scripts passed, Next.js web build passed, Prisma Client generation passed, and NestJS API build passed on `edumaster-admin-upgrade`.
@@ -22,8 +23,9 @@
 - Flutter English/Urdu Teacher, Student and Parent portal entry points with secure token storage and API-connected learning/communication workflows; not yet complete store-ready apps.
 - NestJS API foundation, health endpoint, DTO validation, JWT bearer authentication and Prisma/PostgreSQL integration.
 - School registration/login with password hashing and school membership token claims.
-- School Admin web workflows for admissions, teacher and guardian records, guardian/student relationships, classes, subjects, teacher assignments, timetable, exams, results and library circulation.
+- School Admin web workflows for admissions, teacher and guardian records, guardian/student relationships, classes, subjects, teacher assignments, timetable, exams, results, library circulation and transport routes/fleet/assignments.
 - School-scoped library book catalogue and loan API with serializable issue/return inventory updates and a migration for `library_books` and `library_loans`.
+- School-scoped transport route, vehicle and student assignment API with capacity enforcement and a migration for `transport_routes`, `transport_vehicles` and `transport_assignments`.
 - School-scoped student list/create/read endpoints.
 - School-scoped attendance list/mark endpoints with duplicate-per-day upsert.
 - School-scoped fee invoice creation/listing and payment recording with transaction, balance check and overpayment prevention.
@@ -54,7 +56,7 @@
 - Staff accounts now have a five-failure/15-minute lockout, last-login tracking and audited Super Admin unlock control. Super Admin can issue one-time password reset tokens; the public reset flow hashes passwords, atomically consumes tokens and invalidates old staff JWTs through token-version checks. Authenticator-app TOTP MFA is implemented for staff accounts, with encrypted secrets and one-time recovery codes. Remaining security work: email/phone verification, edge IP/device rate limiting and mobile portal device inventory. Staff sessions now have persistent records, device/browser labels, expiry and individual/all-session revocation. Super Admin can inspect and revoke staff sessions. Portal access-code reissue/revocation now invalidates all prior sessions for that portal account.
 - Full staff/teacher, parent and student identity lifecycle and role-specific dashboards.
 - Complete homework administration/grading UI, generated report cards/transcripts and advanced result analytics; the current Academic Admin UI supports exam creation and individual result entry.
-- Transport management, HR/payroll and complete accounting/ledger modules are not yet implemented.
+- HR/payroll and complete accounting/ledger modules are not yet implemented. Transport management is implemented in the School Admin web/API scope; parent/student transport views and driver/mobile workflows remain outstanding.
 - Student assignment submission, parent messaging, push notifications, offline synchronization and store-ready Android/iOS packaging.
 - Online payment gateway integration is intentionally excluded; payments are manually recorded. External payment processor webhooks/refunds/settlement are therefore not part of the agreed scope.
 - PostgreSQL row-level security, external WORM audit log shipping/retention, edge IP/device rate limiting and independent security review. Audit rows are append-only via a PostgreSQL trigger, but database superusers can still bypass that protection.
