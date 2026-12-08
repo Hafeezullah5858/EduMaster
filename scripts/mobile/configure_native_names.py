@@ -14,5 +14,5 @@ if info.exists():
         import re
         text = re.sub(r'(<key>CFBundleDisplayName</key>\s*<string>).*?(</string>)', r'\1EduMaster\2', text, count=1)
     else:
-        text = text.replace("<dict>", "<dict>\\n\\t<key>CFBundleDisplayName</key>\\n\\t<string>EduMaster</string>", 1)
+        text = text.replace("<dict>", "<dict>\n\t<key>CFBundleDisplayName</key>\n\t<string>EduMaster</string>", 1)
     info.write_text(text)
