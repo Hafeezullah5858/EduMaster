@@ -642,7 +642,8 @@ class _PortalHomeState extends State<PortalHome> {
         final title = homework['title']?.toString() ?? '';
         final dueDate = homework['dueDate']?.toString() ?? '';
         final feedback = submission?['teacherFeedback']?.toString() ?? '';
-        final detail = '• $title · $status · $marks · $dueDate${feedback.isEmpty ? '' : ' · $feedback'}';
+        final feedbackPart = feedback.isEmpty ? '' : ' · $feedback';
+        final detail = '• $title · $status · $marks · $dueDate$feedbackPart';
         return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(detail, style: const TextStyle(fontSize: 13)));
       }),
     ];
