@@ -20,8 +20,27 @@ export class AcademicAdminService {
       this.prisma.teacher.findFirst({ where: { id: dto.teacherId, schoolId, isActive: true }, select: { id: true } }),
     ]);
     if (!klass || !teacher) throw new NotFoundException('Class or active teacher was not found in this school');
-    try { return await this.prisma.classTeacher.upsert({ where: { classId_teacherId: { classId: dto.classId, teacherId: dto.teacherId } }, create: { schoolId, classId: dto.classId, teacherId: dto.teacherId, isClassLead: dto.isClassLead ?? false }, update: { isClassLead: dto.isClassLead ?? false } }); }
-    catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Teacher is already assigned'); throw e; }
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // A class can have only one class lead. Clear the previous lead atomically
+        // when this assignment is explicitly promoted.
+        if (dto.isClassLead === true) {
+          await tx.classTeacher.updateMany({
+            where: { schoolId, classId: dto.classId, isClassLead: true },
+            data: { isClassLead: false },
+          });
+        }
+        return tx.classTeacher.upsert({
+          where: { classId_teacherId: { classId: dto.classId, teacherId: dto.teacherId } },
+          create: { schoolId, classId: dto.classId, teacherId: dto.teacherId, isClassLead: dto.isClassLead ?? false },
+          // Omitted isClassLead means "leave unchanged", not "demote".
+          update: dto.isClassLead === undefined ? {} : { isClassLead: dto.isClassLead },
+        });
+      });
+    } catch (e: any) {
+      if (e?.code === 'P2002') throw new ConflictException('Teacher is already assigned');
+      throw e;
+    }
   }
 
   async createTimetable(schoolId: string, dto: CreateTimetableDto) {
