@@ -27,5 +27,6 @@ void main() {
   test('offline detection only treats network failures as offline', () {
     expect(PortalApi.isNetworkError(SocketException('offline')), isTrue);
     expect(PortalApi.isNetworkError(const PortalApiException(403, 'Module disabled')), isFalse);
+    expect(PortalApi.isNetworkError(const PortalApiException(503, 'Service unavailable')), isTrue);
   });
 }
