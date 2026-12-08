@@ -52,18 +52,24 @@ export class FeesService {
   }
 
   async recordPayment(schoolId: string, invoiceId: string, dto: RecordFeePaymentDto) {
-    const result = await this.prisma.$transaction(async tx => {
-      const invoice = await tx.feeInvoice.findFirst({ where: { id: invoiceId, schoolId }, include: { payments: true } });
-      if (!invoice) throw new NotFoundException('Invoice not found in this school');
-      const paidSoFar = invoice.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
-      const balance = Number(invoice.amount) - paidSoFar;
-      if (dto.amount > balance + 0.00001) throw new BadRequestException(`Payment exceeds outstanding balance (${balance.toFixed(2)})`);
-      const payment = await tx.feePayment.create({ data: { invoiceId, amount: dto.amount, method: dto.method.trim(), reference: dto.reference?.trim() || null } });
-      const totalPaid = paidSoFar + dto.amount;
-      const status = totalPaid >= Number(invoice.amount) - 0.00001 ? 'paid' : 'partial';
-      await tx.feeInvoice.update({ where: { id: invoiceId }, data: { status } });
-      return { payment, invoiceId, amount: Number(invoice.amount), paid: totalPaid, balance: Math.max(0, Number(invoice.amount) - totalPaid), status };
-    });
+    let result: { payment: any; invoiceId: string; amount: number; paid: number; balance: number; status: string };
+    try {
+      result = await this.prisma.$transaction(async tx => {
+        const invoice = await tx.feeInvoice.findFirst({ where: { id: invoiceId, schoolId }, include: { payments: true } });
+        if (!invoice) throw new NotFoundException('Invoice not found in this school');
+        const paidSoFar = invoice.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+        const balance = Number(invoice.amount) - paidSoFar;
+        if (dto.amount > balance + 0.00001) throw new BadRequestException(`Payment exceeds outstanding balance (${balance.toFixed(2)})`);
+        const payment = await tx.feePayment.create({ data: { invoiceId, amount: dto.amount, method: dto.method.trim(), reference: dto.reference?.trim() || null } });
+        const totalPaid = paidSoFar + dto.amount;
+        const status = totalPaid >= Number(invoice.amount) - 0.00001 ? 'paid' : 'partial';
+        await tx.feeInvoice.update({ where: { id: invoiceId }, data: { status } });
+        return { payment, invoiceId, amount: Number(invoice.amount), paid: totalPaid, balance: Math.max(0, Number(invoice.amount) - totalPaid), status };
+      }, { isolationLevel: 'Serializable' });
+    } catch (error: any) {
+      if (error?.code === 'P2034') throw new ConflictException('Fee invoice changed during payment; please retry');
+      throw error;
+    }
     const title = result.status === 'paid' ? 'Fee paid' : 'Fee payment received';
     const message = result.status === 'paid'
       ? `Your fee invoice has been fully paid. Amount paid: ${result.paid.toFixed(2)}.`
