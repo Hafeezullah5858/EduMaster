@@ -160,6 +160,43 @@ class PortalApi {
     return synced;
   }
 
+  Future<void> queuePendingAttendance(Map<String, dynamic> payload) async {
+    final raw = await _storage.read(key: 'pendingAttendanceQueue');
+    List<dynamic> queue = <dynamic>[];
+    if (raw != null) { try { queue = jsonDecode(raw) as List; } catch (_) { queue = <dynamic>[]; } }
+    queue.removeWhere((item) => item is Map && item['studentId'] == payload['studentId'] && item['attendanceDate'] == payload['attendanceDate']);
+    queue.add({...payload, 'queuedAt': DateTime.now().toUtc().toIso8601String()});
+    await _storage.write(key: 'pendingAttendanceQueue', value: jsonEncode(queue));
+  }
+
+  Future<int> pendingAttendanceCount() async {
+    final raw = await _storage.read(key: 'pendingAttendanceQueue');
+    if (raw == null) return 0;
+    try { return (jsonDecode(raw) as List).length; } catch (_) { return 0; }
+  }
+
+  Future<int> syncPendingAttendance() async {
+    final raw = await _storage.read(key: 'pendingAttendanceQueue');
+    if (raw == null) return 0;
+    List<Map<String, dynamic>> queue;
+    try { queue = (jsonDecode(raw) as List).map((item) => Map<String, dynamic>.from(item as Map)).toList(); }
+    catch (_) { await _storage.delete(key: 'pendingAttendanceQueue'); return 0; }
+    final remaining = <Map<String, dynamic>>[];
+    var synced = 0;
+    for (var index = 0; index < queue.length; index++) {
+      final item = queue[index];
+      try {
+        await post('/portal/teacher/attendance', {'studentId': item['studentId'], 'attendanceDate': item['attendanceDate'], 'status': item['status']});
+        synced++;
+      } catch (error) {
+        remaining.add(item);
+        if (isNetworkError(error)) { remaining.addAll(queue.skip(index + 1)); break; }
+      }
+    }
+    await _storage.write(key: 'pendingAttendanceQueue', value: jsonEncode(remaining));
+    return synced;
+  }
+
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> payload) async {
     final token = await _storage.read(key: 'accessToken');
     if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
