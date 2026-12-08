@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateEmployeeDto, CreatePayrollRunDto, RecordPayrollPaymentDto, UpdateEmployeeDto } from './hr-payroll.dto';
+import { CreateEmployeeDto, CreateEmployeeLeaveDto, CreatePayrollRunDto, RecordEmployeeAttendanceDto, RecordPayrollPaymentDto, ReviewEmployeeLeaveDto, UpdateEmployeeDto } from './hr-payroll.dto';
 
 @Injectable()
 export class HrPayrollService {
