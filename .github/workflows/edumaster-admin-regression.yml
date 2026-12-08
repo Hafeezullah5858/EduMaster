@@ -1,0 +1,30 @@
+name: EduMaster Admin Upgrade Regression
+
+on:
+  push:
+    branches:
+      - edumaster-admin-upgrade
+  pull_request:
+    branches:
+      - edumaster-admin-upgrade
+
+jobs:
+  admin-regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run admin regression checks
+        run: |
+          python scripts/tests/check-academic-admin-validation.py
+          python scripts/tests/check-academic-school-context.py
+          python scripts/tests/check-admin-route-ids.py
+          python scripts/tests/check-admissions-validation.py
+          python scripts/tests/check-admissions-ui.py
+          python scripts/tests/check-fee-payment-concurrency.py
+          python scripts/tests/check-staff-guardian-ui.py
+          python scripts/tests/check-timetable-concurrency.py
