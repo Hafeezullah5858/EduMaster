@@ -33,13 +33,13 @@ export class PortalController {
 
   @Post('notifications/:id/read')
   markNotificationRead(@CurrentUser() user: PortalUser, @Param('id', new ParseUUIDPipe()) id: string) {
-    if (user.role !== 'student' && user.role !== 'parent') throw new ForbiddenException('Student or parent portal access required');
+    if (!['student','parent','teacher'].includes(user.role)) throw new ForbiddenException('Student, parent or teacher portal access required');
     return this.portal.markNotificationRead(user.sub, user.schoolId, id);
   }
 
   @Post('notifications/read-all')
   markAllNotificationsRead(@CurrentUser() user: PortalUser) {
-    if (user.role !== 'student' && user.role !== 'parent') throw new ForbiddenException('Student or parent portal access required');
+    if (!['student','parent','teacher'].includes(user.role)) throw new ForbiddenException('Student, parent or teacher portal access required');
     return this.portal.markAllNotificationsRead(user.sub, user.schoolId);
   }
 
