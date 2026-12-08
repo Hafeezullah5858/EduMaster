@@ -65,6 +65,9 @@ model School {
   exams Exam[]
   libraryBooks LibraryBook[]
   libraryLoans LibraryLoan[]
+  transportRoutes TransportRoute[]
+  transportVehicles TransportVehicle[]
+  transportAssignments TransportAssignment[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@map("schools")
@@ -215,6 +218,7 @@ model Student {
   parentTeacherMessages ParentTeacherMessage[]
   admissionApplication AdmissionApplication?
   libraryLoans LibraryLoan[]
+  transportAssignment TransportAssignment?
   createdAt DateTime @default(now())
   @@unique([schoolId, admissionNo])
   @@index([schoolId])
@@ -752,4 +756,60 @@ model LibraryLoan {
   @@index([schoolId, studentId, returnedAt, dueAt])
   @@index([schoolId, bookId, returnedAt])
   @@map("library_loans")
+}
+
+model TransportRoute {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @db.Uuid
+  name String
+  description String?
+  baseMonthlyFee Decimal @default(0) @db.Decimal(8,2)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  vehicles TransportVehicle[]
+  @@unique([schoolId, name])
+  @@index([schoolId, isActive])
+  @@map("transport_routes")
+}
+
+model TransportVehicle {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @db.Uuid
+  routeId String @db.Uuid
+  vehicleNo String
+  registrationNo String
+  capacity Int
+  driverName String
+  driverPhone String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  route TransportRoute @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  assignments TransportAssignment[]
+  @@unique([schoolId, vehicleNo])
+  @@unique([schoolId, registrationNo])
+  @@index([schoolId, routeId, isActive])
+  @@map("transport_vehicles")
+}
+
+model TransportAssignment {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @db.Uuid
+  studentId String @unique @db.Uuid
+  vehicleId String @db.Uuid
+  pickupPoint String
+  monthlyFee Decimal @db.Decimal(8,2)
+  startDate DateTime @default(now())
+  endDate DateTime?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  vehicle TransportVehicle @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  @@index([schoolId, vehicleId, isActive])
+  @@map("transport_assignments")
 }
