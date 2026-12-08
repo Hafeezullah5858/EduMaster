@@ -440,11 +440,11 @@ class _PortalHomeState extends State<PortalHome> {
                                     ),
                                     actions: [
                                       TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'منسوخ'))),
-                                      FilledButton(onPressed: feedback.text.trim().isEmpty ? null : () => Navigator.pop(ctx, true), child: Text(tr('Save', 'محفوظ کریں'))),
+                                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save', 'محفوظ کریں'))),
                                     ],
                                   ),
                                 );
-                                if (save == true) {
+                                if (save == true && feedback.text.trim().isNotEmpty) {
                                   final score = marks.text.trim().isEmpty ? null : double.tryParse(marks.text.trim());
                                   if (marks.text.trim().isNotEmpty && (score == null || score < 0 || score > (double.tryParse(homework['totalMarks']?.toString() ?? '100') ?? 100))) {
                                     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Enter a valid score within the total marks.', 'کل نمبروں کے اندر درست نمبر درج کریں۔'))));
@@ -458,6 +458,8 @@ class _PortalHomeState extends State<PortalHome> {
                                     if (dialogContext.mounted) Navigator.pop(dialogContext);
                                     if (mounted) await _reviewHomework(homework);
                                   }
+                                } else if (save == true && mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Enter feedback before saving.', 'محفوظ کرنے سے پہلے تبصرہ درج کریں۔'))));
                                 }
                               } catch (e) {
                                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
