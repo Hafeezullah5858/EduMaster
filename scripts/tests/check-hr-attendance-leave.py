@@ -2,7 +2,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 schema = (root / 'apps/api/prisma/schema.prisma').read_text()
-migration = (root / 'apps/api/prisma/migrations/20261208190000_hr_attendance_leave/migration.sql').read_text()
+migration = (root / 'apps/api/prisma/migrations/20261208193000_hr_attendance_leave/migration.sql').read_text()
 dto = (root / 'apps/api/src/modules/hr-payroll/hr-payroll.dto.ts').read_text()
 service = (root / 'apps/api/src/modules/hr-payroll/hr-payroll.service.ts').read_text()
 controller = (root / 'apps/api/src/modules/hr-payroll/hr-payroll.controller.ts').read_text()
