@@ -42,7 +42,7 @@ export class PortalAuthGuard implements CanActivate {
       const schoolAppPolicy = await this.prisma.schoolModuleSetting.findUnique({ where: { schoolId_moduleKey: { schoolId: claims.schoolId, moduleKey: appModule } }, select: { enabled: true } });
       if (appPolicy?.enabled === false || schoolAppPolicy?.enabled === false) throw new ForbiddenException(appPolicy?.maintenanceMessage || 'This mobile application has been disabled by EduMaster administrator.');
       const route = req.url.split('?')[0];
-      const featureKey = route.includes('/messages') ? 'messaging' : route.includes('/homework') ? 'homework' : route.includes('/attendance') ? 'attendance' : route.includes('/results') || route.includes('/exams') ? 'exams' : route.includes('/children') ? 'parents' : route.includes('/student/') ? 'students' : route.includes('/teacher/') ? 'teachers' : null;
+      const featureKey = route.includes('/announcements') ? 'announcements' : route.includes('/messages') ? 'messaging' : route.includes('/homework') ? 'homework' : route.includes('/attendance') ? 'attendance' : route.includes('/results') || route.includes('/exams') ? 'exams' : route.includes('/children') ? 'parents' : route.includes('/student/') ? 'students' : route.includes('/teacher/') ? 'teachers' : null;
       if (featureKey) {
         const [globalFeature, schoolFeature] = await Promise.all([
           this.prisma.platformModuleSetting.findUnique({ where: { moduleKey: featureKey }, select: { enabled: true, maintenanceMessage: true } }),
