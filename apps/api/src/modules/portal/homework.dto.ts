@@ -1,4 +1,5 @@
-import { IsDateString, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDateString, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateHomeworkDto {
   @IsUUID() classId!: string;
@@ -15,4 +16,5 @@ export class SubmitHomeworkDto {
 export class HomeworkFeedbackDto {
   @IsUUID() submissionId!: string;
   @IsString() @MaxLength(4000) feedback!: string;
+  @IsOptional() @Type(() => Number) @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(100000) obtainedMarks?: number;
 }
