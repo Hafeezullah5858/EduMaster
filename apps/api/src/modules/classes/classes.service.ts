@@ -16,6 +16,7 @@ export class ClassesService {
 
   async create(schoolId: string, dto: CreateClassDto) {
     const name = dto.name.trim();
+    if (!name) throw new (require('@nestjs/common').BadRequestException)('Class name is required');
     const duplicate = await this.prisma.schoolClass.findFirst({ where: { schoolId, name } });
     if (duplicate) throw new ConflictException('A class with this name already exists in this school');
     try {
