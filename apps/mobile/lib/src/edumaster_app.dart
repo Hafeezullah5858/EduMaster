@@ -639,7 +639,11 @@ class _PortalHomeState extends State<PortalHome> {
         final submission = byHomework[homework['id']?.toString()];
         final marks = submission?['obtainedMarks'] == null ? tr('Not graded', 'نمبر نہیں ملے') : '${submission?['obtainedMarks']} / ${homework['totalMarks']}';
         final status = submission == null ? tr('Not submitted', 'جمع نہیں ہوا') : tr('Submitted', 'جمع ہو گیا');
-        return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text('• ${homework['title'] ?? ''} · $status · $marks · ${homework['dueDate'] ?? ''}${submission?['teacherFeedback'] == null ? '' : ' · ${submission?['teacherFeedback']}'}', style: const TextStyle(fontSize: 13)));
+        final title = homework['title']?.toString() ?? '';
+        final dueDate = homework['dueDate']?.toString() ?? '';
+        final feedback = submission?['teacherFeedback']?.toString() ?? '';
+        final detail = '• $title · $status · $marks · $dueDate${feedback.isEmpty ? '' : ' · $feedback'}';
+        return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(detail, style: const TextStyle(fontSize: 13)));
       }),
     ];
   }
