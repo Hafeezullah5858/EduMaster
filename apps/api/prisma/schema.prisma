@@ -338,7 +338,7 @@ model InAppNotification {
   createdAt DateTime @default(now())
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   recipientAccount PortalAccount @relation(fields: [recipientAccountId], references: [id], onDelete: Cascade)
-  invoice FeeInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice FeeInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   @@unique([recipientAccountId, eventKey])
   @@index([schoolId, recipientAccountId, readAt, createdAt])
   @@index([invoiceId, createdAt])
