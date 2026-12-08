@@ -315,20 +315,24 @@ class _PortalHomeState extends State<PortalHome> {
       _SectionTitle(tr('Homework', 'ہوم ورک')),
       if ((learning['homework'] as List? ?? []).isEmpty) Text(tr('No homework assigned.', 'کوئی ہوم ورک نہیں دیا گیا۔')),
       for (final item in (learning['homework'] as List? ?? [])) _homeworkCard(Map<String, dynamic>.from(item as Map)),
-      _SectionTitle(tr('Exam results', 'امتحانی نتائج')), _JsonList(items: learning['results'], empty: tr('No results published yet.', 'ابھی نتائج جاری نہیں ہوئے۔'), title: (m) => '${m['exam']?['title'] ?? 'Exam'} · ${m['obtainedMarks'] ?? ''}/${m['exam']?['totalMarks'] ?? ''}', subtitle: (m) => '${m['remarks'] ?? ''}'),
+      _SectionTitle(tr('Exam results', 'امتحانی نتائج')), _JsonList(items: learning['results'], empty: tr('No results published yet.', 'ابھی نتائج جاری نہیں ہوئے۔'), title: (m) => '${m['exam']?['title'] ?? 'Exam'} · ${m['exam']?['subject']?['name'] ?? ''} · ${m['obtainedMarks'] ?? ''}/${m['exam']?['totalMarks'] ?? ''}', subtitle: (m) { final total = double.tryParse(m['exam']?['totalMarks']?.toString() ?? ''); final obtained = double.tryParse(m['obtainedMarks']?.toString() ?? ''); final percent = total != null && total > 0 && obtained != null ? ' · ${(obtained / total * 100).toStringAsFixed(1)}%' : ''; return '${m['exam']?['examDate'] ?? ''}${percent} · ${m['remarks'] ?? ''}'; }),
       _SectionTitle(tr('Recent attendance', 'حالیہ حاضری')), _JsonList(items: _data['attendance'], empty: tr('No attendance records.', 'حاضری کا ریکارڈ موجود نہیں۔'), title: (m) => '${m['status'] ?? ''}', subtitle: (m) => '${m['attendanceDate'] ?? ''}'),
-      _SectionTitle(tr('Fee invoices', 'فیس بل')), _JsonList(items: _data['invoices'], empty: tr('No fee invoices.', 'فیس بل موجود نہیں۔'), title: (m) => '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''}', subtitle: (m) => '${m['status'] ?? ''} · ${m['dueDate'] ?? ''}'),
+      _SectionTitle(tr('Fee invoices', 'فیس بل')), _JsonList(items: _data['invoices'], empty: tr('No fee invoices.', 'فیس بل موجود نہیں۔'), title: (m) => '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''}', subtitle: (m) { final payments = m['payments'] as List? ?? []; final paid = payments.fold<double>(0, (sum, item) => sum + (double.tryParse((item as Map)['amount']?.toString() ?? '0') ?? 0)); final amount = double.tryParse(m['amount']?.toString() ?? '0') ?? 0; return '${m['status'] ?? ''} · ${m['dueDate'] ?? ''} · ${tr('Paid', 'ادا شدہ')}: PKR ${paid.toStringAsFixed(2)} · ${tr('Balance', 'بقایا')}: PKR ${(amount - paid).clamp(0, double.infinity).toStringAsFixed(2)}'; }),
     ]);
   }
   Widget _homeworkCard(Map<String, dynamic> homework) {
     final submissions = homework['submissions'] as List? ?? [];
     final submitted = submissions.isNotEmpty ? Map<String, dynamic>.from(submissions.first as Map) : null;
     final feedback = submitted?['teacherFeedback'];
+    final obtained = submitted?['obtainedMarks'];
+    final totalMarks = homework['totalMarks']?.toString() ?? '100';
+    final score = obtained == null ? tr('Not graded yet', 'ابھی نمبر نہیں ملے') : '${tr('Score', 'نمبر')}: $obtained / $totalMarks';
+    final due = homework['dueDate'] == null ? tr('No deadline', 'آخری تاریخ مقرر نہیں') : '${tr('Due', 'آخری تاریخ')}: ${homework['dueDate']}';
     return Card(child: ListTile(
       title: Text(homework['title']?.toString() ?? tr('Homework', 'ہوم ورک')),
-      subtitle: Text('${homework['instructions'] ?? ''}\n${submitted == null ? tr('Not submitted yet', 'ابھی جمع نہیں کرایا') : tr('Submitted', 'جمع ہو چکا')}${feedback == null ? '' : '\n${tr('Teacher feedback', 'استاد کا تبصرہ')}: $feedback'}'),
+      subtitle: Text('${homework['instructions'] ?? ''}\n$due · $totalMarks ${tr('marks', 'نمبر')}\n${submitted == null ? tr('Not submitted yet', 'ابھی جمع نہیں کرایا') : tr('Submitted', 'جمع ہو چکا')} · $score${feedback == null ? '' : '\n${tr('Teacher feedback', 'استاد کا تبصرہ')}: $feedback'}'),
       isThreeLine: true,
-      trailing: IconButton(tooltip: tr('Submit answer', 'جواب جمع کریں'), icon: const Icon(Icons.upload_file), onPressed: () => _submitHomework(homework)),
+      trailing: IconButton(tooltip: tr('Submit or update answer', 'جواب جمع یا تبدیل کریں'), icon: const Icon(Icons.upload_file), onPressed: () => _submitHomework(homework)),
     ));
   }
 
