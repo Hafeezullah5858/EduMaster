@@ -110,7 +110,7 @@ export class HrPayrollService {
     },{isolationLevel:'Serializable'});}catch(e:any){if(e?.code==='P2034')throw new ConflictException('Leave data changed concurrently; refresh and retry');throw e;}
   }
   async reviewEmployeeLeave(schoolId:string,actorUserId:string,leaveId:string,dto:ReviewEmployeeLeaveDto) {
-    return this.prisma.$transaction(async tx=>{
+    try { return await this.prisma.$transaction(async tx=>{
       const leave=await tx.employeeLeaveRequest.findFirst({where:{id:leaveId,schoolId},select:{id:true,employeeId:true,startsOn:true,endsOn:true,status:true}});
       if(!leave)throw new NotFoundException('Leave request not found in this school');
       if(leave.status!=='PENDING')throw new ConflictException('Only pending leave requests can be reviewed');
@@ -123,6 +123,6 @@ export class HrPayrollService {
       const updated=await tx.employeeLeaveRequest.findUniqueOrThrow({where:{id:leaveId},include:{employee:{select:{employeeNo:true,firstName:true,lastName:true}}}});
       await tx.platformAuditLog.create({data:{actorUserId,action:'hr.employee.leave.reviewed',entityType:'employee_leave_request',entityId:leaveId,metadata:{schoolId,status:dto.status,reviewNote:dto.reviewNote?.trim()||null}}});
       return updated;
-    },{isolationLevel:'Serializable'});
+    },{isolationLevel:'Serializable'}); } catch(e:any) { if(e?.code==='P2034') throw new ConflictException('Leave data changed concurrently; refresh and retry'); throw e; }
   }
 }
