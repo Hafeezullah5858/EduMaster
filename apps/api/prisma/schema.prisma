@@ -186,6 +186,7 @@ model SchoolClass {
   timetableEntries TimetableEntry[]
   homeworks Homework[]
   exams Exam[]
+  admissionApplications AdmissionApplication[]
   @@unique([schoolId, name])
   @@index([schoolId])
   @@map("school_classes")
@@ -210,6 +211,7 @@ model Student {
   examResults ExamResult[]
   homeworkSubmissions HomeworkSubmission[]
   parentTeacherMessages ParentTeacherMessage[]
+  admissionApplication AdmissionApplication?
   createdAt DateTime @default(now())
   @@unique([schoolId, admissionNo])
   @@index([schoolId])
