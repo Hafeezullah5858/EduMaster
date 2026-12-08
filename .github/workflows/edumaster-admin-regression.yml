@@ -31,6 +31,8 @@ jobs:
           python scripts/tests/check-library-module.py
           python scripts/tests/check-transport-module.py
           python scripts/tests/check-transport-ui.py
+          python scripts/tests/check-hr-payroll.py
+          python scripts/tests/check-accounting.py
           python scripts/tests/check-timetable-concurrency.py
 
   web-build:
