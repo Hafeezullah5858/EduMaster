@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, Put, Delete, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Post, Put, Delete, UseGuards } from '@nestjs/common';
 import { StudentsService } from './students.service';
 import { CreateStudentDto, UpdateStudentDto } from './students.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -24,21 +24,21 @@ export class StudentsController {
   }
 
   @Put(':id')
-  update(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id') id: string, @Body() dto: UpdateStudentDto) {
+  update(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateStudentDto) {
     this.assertSchoolContext(user.schoolId);
     this.assertAdminRole(user.role);
     return this.students.update(user.schoolId, id, dto);
   }
 
   @Delete(':id')
-  deactivate(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id') id: string) {
+  deactivate(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
     this.assertSchoolContext(user.schoolId);
     this.assertAdminRole(user.role);
     return this.students.deactivate(user.schoolId, id);
   }
 
   @Get(':id')
-  get(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id') id: string) {
+  get(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
     this.assertSchoolContext(user.schoolId);
     this.assertAdminRole(user.role);
     return this.students.get(user.schoolId, id);
