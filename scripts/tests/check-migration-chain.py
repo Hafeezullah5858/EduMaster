@@ -72,6 +72,7 @@ checks = {
     "Prisma migration lock declares PostgreSQL": (migrations / "migration_lock.toml").is_file() and 'provider = "postgresql"' in (migrations / "migration_lock.toml").read_text(),
     "every migration folder contains migration.sql": all(p.is_file() for p in sql_files),
     "migration timestamps sort deterministically": [p.name for p in folders] == sorted(p.name for p in folders),
+    "migration timestamp prefixes are unique": len([p.name[:14] for p in folders]) == len(set(p.name[:14] for p in folders)),
     "initial baseline is the first migration": bool(folders) and folders[0].name == "20261206000000_initial_core_schema",
     "baseline creates all 11 core tables": base_tables <= set(re.findall(r'CREATE\s+TABLE\s+"([^\"]+)"', baseline_sql, re.I)),
     "baseline scalar columns match core Prisma models": base_field_coverage,
