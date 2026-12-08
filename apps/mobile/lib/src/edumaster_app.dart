@@ -602,11 +602,60 @@ class _PortalHomeState extends State<PortalHome> {
         if (student['transportAssignment'] is Map && (student['transportAssignment'] as Map)['isActive'] == true) _transportCard(Map<String, dynamic>.from(student['transportAssignment'] as Map)),
         if (student['id'] != null && ((student['schoolClass'] as Map?)?['teacherAssignments'] as List? ?? []).isNotEmpty)
           ...(((student['schoolClass'] as Map)['teacherAssignments'] as List).map((assignment) { final teacher = Map<String, dynamic>.from((assignment as Map)['teacher'] as Map); return Padding(padding: const EdgeInsets.only(bottom: 6), child: OutlinedButton.icon(onPressed: () => _openMessageThread(studentId: student['id'].toString(), counterpartId: teacher['id'].toString(), title: '${teacher['firstName'] ?? ''} ${teacher['lastName'] ?? ''}'), icon: const Icon(Icons.chat_bubble_outline), label: Text('${tr('Message teacher', 'استاد کو پیغام')}: ${teacher['firstName'] ?? ''} ${teacher['lastName'] ?? ''}'))); })),
+        ..._parentTimetable(student),
+        ..._parentHomework(student),
+        ..._parentResults(student),
         Text(tr('Attendance', 'حاضری'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['attendance'], (m) => '${m['attendanceDate'] ?? ''} · ${m['status'] ?? ''}'),
         const SizedBox(height: 8), Text(tr('Fee invoices', 'فیس بل'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['invoices'], (m) => '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''} · ${m['status'] ?? ''}'),
       ]))); }),
     ]);
   }
+  List<Widget> _parentTimetable(Map<String, dynamic> student) {
+    final schoolClass = student['schoolClass'] as Map?;
+    final entries = schoolClass?['timetableEntries'] as List? ?? [];
+    return [
+      const SizedBox(height: 8),
+      Text(tr('Timetable', 'ٹائم ٹیبل'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      ..._simpleItems(entries, (m) => '${m['dayOfWeek'] ?? ''} · ${m['subject']?['name'] ?? ''} · ${m['startsAt'] ?? ''}-${m['endsAt'] ?? ''} · ${m['teacher']?['firstName'] ?? ''} ${m['teacher']?['lastName'] ?? ''}'),
+    ];
+  }
+
+  List<Widget> _parentHomework(Map<String, dynamic> student) {
+    final schoolClass = student['schoolClass'] as Map?;
+    final assignments = schoolClass?['homeworks'] as List? ?? [];
+    final submissions = student['homeworkSubmissions'] as List? ?? [];
+    final byHomework = <String, Map<String, dynamic>>{};
+    for (final raw in submissions) {
+      final item = Map<String, dynamic>.from(raw as Map);
+      final homework = Map<String, dynamic>.from(item['homework'] as Map? ?? {});
+      if (homework['id'] != null) byHomework[homework['id'].toString()] = item;
+    }
+    return [
+      const SizedBox(height: 8),
+      Text(tr('Homework', 'ہوم ورک'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      if (assignments.isEmpty) Text(tr('No homework assigned.', 'کوئی ہوم ورک نہیں دیا گیا۔')),
+      ...assignments.map((raw) {
+        final homework = Map<String, dynamic>.from(raw as Map);
+        final submission = byHomework[homework['id']?.toString()];
+        final marks = submission?['obtainedMarks'] == null ? tr('Not graded', 'نمبر نہیں ملے') : '${submission?['obtainedMarks']} / ${homework['totalMarks']}';
+        final status = submission == null ? tr('Not submitted', 'جمع نہیں ہوا') : tr('Submitted', 'جمع ہو گیا');
+        return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text('• ${homework['title'] ?? ''} · $status · $marks · ${homework['dueDate'] ?? ''}${submission?['teacherFeedback'] == null ? '' : ' · ${submission?['teacherFeedback']}'}', style: const TextStyle(fontSize: 13)));
+      }),
+    ];
+  }
+
+  List<Widget> _parentResults(Map<String, dynamic> student) {
+    final results = student['examResults'] as List? ?? [];
+    return [
+      const SizedBox(height: 8),
+      Text(tr('Exam results', 'امتحانی نتائج'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      ..._simpleItems(results, (m) {
+        final exam = m['exam'] as Map? ?? {};
+        return '${exam['title'] ?? ''} · ${exam['subject']?['name'] ?? ''} · ${m['obtainedMarks'] ?? ''}/${exam['totalMarks'] ?? ''} · ${exam['examDate'] ?? ''}';
+      }),
+    ];
+  }
+
   List<Widget> _simpleItems(dynamic items, String Function(Map<String, dynamic>) text) { if (items is! List || items.isEmpty) return [const Text('—', style: TextStyle(color: Colors.black45))]; return items.take(5).map((e) => Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(text(Map<String, dynamic>.from(e as Map)), style: const TextStyle(fontSize: 13)))).toList(); }
 }
 
