@@ -15,7 +15,7 @@ checks = {
     'employee and payroll tenant ownership cannot be reassigned': 'tenant_school_id_immutable' in migration and "'employees', 'payroll_runs', 'payroll_items'" in migration,
     'employee and payroll APIs require school admin scope and UUID routes': "user.schoolId?.trim()" in controller and "['school_admin','super_admin']" in controller and "new ParseUUIDPipe()" in controller,
     'payroll run validates school employees and unique employee rows': "where: { schoolId, id: { in: employeeIds }, isActive: true }" in service and 'An employee can appear only once' in service,
-    'payroll finalization and manual payment are audited': 'payroll.run.finalized' in service and 'payroll.payment.recorded' in service,
+    'payroll finalization and manual payment are audited and atomic': 'payroll.run.finalized' in service and 'payroll.payment.recorded' in service and "status: 'DRAFT' }, data: { status: 'FINALIZED'" in service and "paidAt: null }, data: { paidAt" in service,
     'payroll API is module-policy protected and catalogued': "path.startsWith('hr-payroll')) return 'hr_payroll'" in guard and "{ key: 'hr_payroll', label: 'HR & Payroll' }" in catalog,
     'school admin HR and payroll UI is module gated': 'schoolModuleVisibility.hr_payroll !== false' in page and 'createPayrollRun' in page and 'recordPayrollPayment' in page,
 }
