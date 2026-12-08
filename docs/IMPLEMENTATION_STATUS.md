@@ -1,5 +1,15 @@
 # EduMaster implementation status — verified source inventory
 
+## Admin upgrade verification — 2026-12-08
+- School Admin web workflows now include admissions intake/review, student/teacher/guardian management, guardian-student linking, class and subject setup, class-teacher assignment, weekly timetable, exam creation and result entry.
+- Admission approval atomically creates the student and a school-scoped primary guardian profile/link. Guardian portal access codes still require the School Admin to issue a separate individual code.
+- Library module now includes school-scoped book catalogue CRUD, inventory counts, book issue/return, due-date and overdue filtering. Issuing and returning copies update inventory inside Serializable transactions; a book cannot be deactivated while copies remain on loan.
+- Fee payments and timetable writes use Serializable transactions to protect balances and scheduling from concurrent writes. Academic write routes and Teacher/Guardian routes require school context; resource IDs are UUID-validated.
+- Prisma schema generator/enums and missing AdmissionApplication inverse relations were corrected. The Library schema and additive migration are included.
+- GitHub Actions verification: Admin regression scripts passed, Next.js web build passed, Prisma Client generation passed, and NestJS API build passed on `edumaster-admin-upgrade`.
+- These are build and static regression results only. No live PostgreSQL migration was applied, no database-backed API integration/E2E suite was run, and no production deployment was performed. Do not treat this branch as a live or production-ready deployment.
+
+
 ## Build 1.57 — database integrity and operational alert foundation
 - Corrected duplicate `School.admissionApplications` declarations and added a regression test for duplicate Prisma model fields.
 - Added the operational alert database model and migration for backup failure, server connection loss, unauthorized login attempts, data sync failure and low storage capacity.
@@ -12,6 +22,8 @@
 - Flutter English/Urdu Teacher, Student and Parent portal entry points with secure token storage and API-connected learning/communication workflows; not yet complete store-ready apps.
 - NestJS API foundation, health endpoint, DTO validation, JWT bearer authentication and Prisma/PostgreSQL integration.
 - School registration/login with password hashing and school membership token claims.
+- School Admin web workflows for admissions, teacher and guardian records, guardian/student relationships, classes, subjects, teacher assignments, timetable, exams, results and library circulation.
+- School-scoped library book catalogue and loan API with serializable issue/return inventory updates and a migration for `library_books` and `library_loans`.
 - School-scoped student list/create/read endpoints.
 - School-scoped attendance list/mark endpoints with duplicate-per-day upsert.
 - School-scoped fee invoice creation/listing and payment recording with transaction, balance check and overpayment prevention.
@@ -41,11 +53,12 @@
 ## Not implemented / not verified — do not represent as production-ready
 - Staff accounts now have a five-failure/15-minute lockout, last-login tracking and audited Super Admin unlock control. Super Admin can issue one-time password reset tokens; the public reset flow hashes passwords, atomically consumes tokens and invalidates old staff JWTs through token-version checks. Authenticator-app TOTP MFA is implemented for staff accounts, with encrypted secrets and one-time recovery codes. Remaining security work: email/phone verification, edge IP/device rate limiting and mobile portal device inventory. Staff sessions now have persistent records, device/browser labels, expiry and individual/all-session revocation. Super Admin can inspect and revoke staff sessions. Portal access-code reissue/revocation now invalidates all prior sessions for that portal account.
 - Full staff/teacher, parent and student identity lifecycle and role-specific dashboards.
-- Admissions, timetable, homework, exams, results/report cards, library, transport, HR/payroll and complete accounting/ledger.
+- Complete homework administration/grading UI, generated report cards/transcripts and advanced result analytics; the current Academic Admin UI supports exam creation and individual result entry.
+- Transport management, HR/payroll and complete accounting/ledger modules are not yet implemented.
 - Student assignment submission, parent messaging, push notifications, offline synchronization and store-ready Android/iOS packaging.
 - Online payment gateway integration is intentionally excluded; payments are manually recorded. External payment processor webhooks/refunds/settlement are therefore not part of the agreed scope.
 - PostgreSQL row-level security, external WORM audit log shipping/retention, edge IP/device rate limiting and independent security review. Audit rows are append-only via a PostgreSQL trigger, but database superusers can still bypass that protection.
-- Automated unit/integration/E2E tests, tenant-isolation tests, dependency install, TypeScript build, Prisma generation/migration execution and runtime smoke tests. These were not run in this environment.
+- Automated unit/integration/E2E tests, live tenant-isolation tests, PostgreSQL migration execution and runtime smoke tests remain outstanding. Static regression scripts, dependency installation, Next.js build, Prisma Client generation and NestJS TypeScript build have passed in GitHub Actions for the feature branch.
 - Production deployment, domain/TLS, managed database, backup/restore drills, monitoring, CI/CD, privacy/terms and Android/iOS signing/store release.
 
 
