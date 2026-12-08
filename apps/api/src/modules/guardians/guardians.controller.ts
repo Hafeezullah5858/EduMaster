@@ -9,8 +9,9 @@ import { GuardiansService } from './guardians.service';
 export class GuardiansController {
   constructor(private readonly guardians: GuardiansService) {}
 
-  @Get() list(@CurrentUser() user: { schoolId: string; role: string }, @Query('includeInactive') includeInactive?: string) {
+  @Get() list(@CurrentUser() user: { schoolId?: string; role: string }, @Query('includeInactive') includeInactive?: string) {
     this.assertAdmin(user.role);
+    this.assertSchoolContext(user.schoolId);
     if (includeInactive && !['true', 'false'].includes(includeInactive)) throw new ForbiddenException('Invalid includeInactive value');
     return this.guardians.list(user.schoolId, includeInactive === 'true');
   }
@@ -31,6 +32,9 @@ export class GuardiansController {
   }
   @Delete(':id/students/:studentId') unlinkStudent(@CurrentUser() user: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Param('studentId', new ParseUUIDPipe()) studentId: string) {
     this.assertAdmin(user.role); return this.guardians.unlinkStudent(user.schoolId, id, studentId);
+  }
+  private assertSchoolContext(schoolId?: string): asserts schoolId is string {
+    if (!schoolId?.trim()) throw new ForbiddenException('A school-scoped account is required');
   }
   private assertAdmin(role: string) {
     if (!['school_admin', 'super_admin'].includes(role)) throw new ForbiddenException('Only school administrators can manage guardians');
