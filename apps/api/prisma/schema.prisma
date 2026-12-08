@@ -70,6 +70,8 @@ model School {
   transportVehicles TransportVehicle[]
   transportAssignments TransportAssignment[]
   employees Employee[]
+  employeeAttendance EmployeeAttendance[]
+  employeeLeaveRequests EmployeeLeaveRequest[]
   payrollRuns PayrollRun[]
   payrollItems PayrollItem[]
   accountingAccounts AccountingAccount[]
@@ -857,9 +859,51 @@ model Employee {
   updatedAt DateTime @updatedAt
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   payrollItems PayrollItem[]
+  attendance EmployeeAttendance[]
+  leaveRequests EmployeeLeaveRequest[]
   @@unique([schoolId, employeeNo])
   @@index([schoolId, isActive, department])
   @@map("employees")
+}
+
+
+model EmployeeAttendance {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @db.Uuid
+  employeeId String @db.Uuid
+  attendanceDate DateTime @db.Date
+  status String
+  checkInAt DateTime?
+  checkOutAt DateTime?
+  notes String?
+  recordedByUserId String @db.Uuid
+  createdAt DateTime @default(now())
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  @@unique([employeeId, attendanceDate])
+  @@index([schoolId, attendanceDate, status])
+  @@map("employee_attendance")
+}
+
+model EmployeeLeaveRequest {
+  id String @id @default(uuid()) @db.Uuid
+  schoolId String @db.Uuid
+  employeeId String @db.Uuid
+  leaveType String
+  startsOn DateTime @db.Date
+  endsOn DateTime @db.Date
+  reason String
+  status String @default("PENDING")
+  reviewNote String?
+  reviewedByUserId String? @db.Uuid
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  @@index([schoolId, status, startsOn, endsOn])
+  @@index([employeeId, startsOn, endsOn])
+  @@map("employee_leave_requests")
 }
 
 model PayrollRun {
