@@ -606,7 +606,13 @@ class _PortalHomeState extends State<PortalHome> {
         ..._parentHomework(student),
         ..._parentResults(student),
         Text(tr('Attendance', 'حاضری'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['attendance'], (m) => '${m['attendanceDate'] ?? ''} · ${m['status'] ?? ''}'),
-        const SizedBox(height: 8), Text(tr('Fee invoices', 'فیس بل'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['invoices'], (m) => '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''} · ${m['status'] ?? ''}'),
+        const SizedBox(height: 8), Text(tr('Fee invoices', 'فیس بل'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['invoices'], (m) {
+          final payments = m['payments'] as List? ?? [];
+          final paid = payments.fold<double>(0, (sum, item) => sum + (double.tryParse((item as Map)['amount']?.toString() ?? '0') ?? 0));
+          final amount = double.tryParse(m['amount']?.toString() ?? '0') ?? 0;
+          final balance = (amount - paid).clamp(0, double.infinity).toStringAsFixed(2);
+          return '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''} · ${m['status'] ?? ''} · ${tr('Paid', 'ادا شدہ')}: ${paid.toStringAsFixed(2)} · ${tr('Balance', 'بقایا')}: $balance';
+        }),
       ]))); }),
     ]);
   }
