@@ -37,7 +37,8 @@ if manifest.exists():
     source = manifest.read_text().replace('android:label="EduMaster"', 'android:label="@string/app_name"').replace('android:label="edumaster"', 'android:label="@string/app_name"')
     manifest.write_text(source)
 
-if strings.parent.exists() and not strings.exists():
+strings.parent.mkdir(parents=True, exist_ok=True)
+if not strings.exists():
     strings.write_text('''<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">EduMaster</string>
