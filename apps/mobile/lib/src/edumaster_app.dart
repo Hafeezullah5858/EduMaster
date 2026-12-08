@@ -222,7 +222,7 @@ class PortalHome extends StatefulWidget {
   @override State<PortalHome> createState() => _PortalHomeState();
 }
 class _PortalHomeState extends State<PortalHome> {
-  bool _loading = true; bool _localUrdu = false; String? _error; Map<String, dynamic> _profile = {}; Map<String, dynamic> _data = {}; List<dynamic> _notifications = []; int _unreadNotifications = 0;
+  bool _loading = true; bool _localUrdu = false; bool _offline = false; String? _error; String? _syncMessage; Map<String, dynamic> _profile = {}; Map<String, dynamic> _data = {}; List<dynamic> _notifications = []; List<dynamic> _announcements = []; int _unreadNotifications = 0; int _pendingHomeworkCount = 0;
   bool get ur => _localUrdu; String tr(String en, String urdu) => ur ? urdu : en;
   String get _endpoint => widget.role == 'TEACHER' ? '/portal/teacher/workspace' : widget.role == 'PARENT' ? '/portal/parent/children' : '/portal/student/overview';
   String get _title => widget.role == 'TEACHER' ? tr('Teacher workspace', 'استاد کا پورٹل') : widget.role == 'PARENT' ? tr('Parent dashboard', 'والدین کا پورٹل') : tr('Student dashboard', 'طالب علم کا پورٹل');
@@ -231,14 +231,30 @@ class _PortalHomeState extends State<PortalHome> {
     setState(() { _loading = true; _error = null; });
     try {
       final api = PortalApi();
-      final profile = await api.get('/portal/me');
-      final data = await api.get(_endpoint);
+      final syncedHomework = widget.role == 'STUDENT' ? await api.syncPendingHomework() : 0;
+      final profile = await api.getCached('/portal/me');
+      final data = await api.getCached(_endpoint);
       Map<String, dynamic> extra = {};
-      if (widget.role == 'STUDENT') extra = await api.get('/portal/student/learning');
-      if (widget.role == 'TEACHER') extra = await api.get('/portal/teacher/profile');
+      if (widget.role == 'STUDENT') extra = await api.getCached('/portal/student/learning');
+      if (widget.role == 'TEACHER') extra = await api.getCached('/portal/teacher/profile');
       Map<String, dynamic> notificationData = {};
-      if (widget.role == 'STUDENT' || widget.role == 'PARENT') notificationData = await api.get('/portal/notifications');
-      if (!mounted) return; setState(() { _profile = profile; _data = {...data, if (widget.role == 'STUDENT' && extra.isNotEmpty) 'learning': extra, if (widget.role == 'TEACHER' && extra.isNotEmpty) 'teacherProfile': extra}; _notifications = (notificationData['items'] as List?) ?? []; _unreadNotifications = (notificationData['unreadCount'] as num?)?.toInt() ?? 0; _loading = false; });
+      if (widget.role == 'STUDENT' || widget.role == 'PARENT') notificationData = await api.getCached('/portal/notifications');
+      Map<String, dynamic> announcementData = {'items': <dynamic>[], '_offlineCache': false};
+      try { announcementData = await api.getListCached('/portal/announcements'); } catch (_) { /* announcements are optional when the school disables this module */ }
+      final offline = profile['_offlineCache'] == true || data['_offlineCache'] == true || extra['_offlineCache'] == true || notificationData['_offlineCache'] == true || announcementData['_offlineCache'] == true;
+      final pending = await api.pendingHomeworkCount();
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _data = {...data, if (widget.role == 'STUDENT' && extra.isNotEmpty) 'learning': extra, if (widget.role == 'TEACHER' && extra.isNotEmpty) 'teacherProfile': extra};
+        _notifications = (notificationData['items'] as List?) ?? [];
+        _announcements = (announcementData['items'] as List?) ?? [];
+        _unreadNotifications = (notificationData['unreadCount'] as num?)?.toInt() ?? 0;
+        _offline = offline;
+        _pendingHomeworkCount = pending;
+        _syncMessage = syncedHomework > 0 ? tr('$syncedHomework pending homework submission(s) synced.', '$syncedHomework زیرِ التوا ہوم ورک جمع ہو گیا۔') : null;
+        _loading = false;
+      });
     } catch (e) { if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; }); }
   }
   Future<void> _logout() async { await PortalApi().logout(); if (!mounted) return; Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => LoginScreen(forcedRole: widget.role, urdu: ur, onLanguage: widget.onLanguage)), (_) => false); }
@@ -246,6 +262,10 @@ class _PortalHomeState extends State<PortalHome> {
     appBar: AppBar(title: Text(_title), actions: [IconButton(tooltip: tr('Refresh', 'تازہ کریں'), onPressed: _load, icon: const Icon(Icons.refresh)), PopupMenuButton<String>(onSelected: (v) { if (v == 'logout') _logout(); if (v == 'language') setState(() => _localUrdu = !_localUrdu); }, itemBuilder: (_) => [PopupMenuItem(value: 'language', child: Text(tr('اردو / English', 'English / اردو'))), PopupMenuItem(value: 'logout', child: Text(tr('Sign out', 'لاگ آؤٹ')))])]),
     body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorView(message: _error!, retry: _load) : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
       _WelcomeCard(name: (_profile['displayName'] ?? tr('Welcome', 'خوش آمدید')).toString(), role: widget.role), const SizedBox(height: 16),
+      if (_offline) _Notice(text: tr('Offline mode: showing your securely cached data. Reconnect and tap refresh to sync.', 'آف لائن موڈ: محفوظ شدہ معلومات دکھائی جا رہی ہیں۔ انٹرنیٹ بحال ہونے پر ریفریش کریں۔')),
+      if (_pendingHomeworkCount > 0) _Notice(text: tr('$_pendingHomeworkCount homework submission(s) are waiting to sync.', '$_pendingHomeworkCount ہوم ورک جواب انٹرنیٹ ملنے پر جمع ہوں گے۔')),
+      if (_syncMessage != null) _Notice(text: _syncMessage!),
+      if (_announcements.isNotEmpty) _announcementsContent(),
       if (widget.role == 'STUDENT' || widget.role == 'PARENT') _notificationsContent(),
       if (widget.role == 'STUDENT') _studentContent(),
       if (widget.role == 'TEACHER') _teacherContent(),
