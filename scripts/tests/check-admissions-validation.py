@@ -10,6 +10,8 @@ checks = {
     'service rejects future dates': 'dateOfBirth.getTime() > Date.now()' in service,
     'requested class is verified within the current school': "where: { id: dto.requestedClassId, schoolId }" in service,
     'approval uses serializable transaction': "isolationLevel: 'Serializable'" in service,
+    'approval creates a school-scoped guardian profile': "tx.guardian.create({ data:" in service and 'guardianCode: `ADM-${application.id}`' in service,
+    'approved student is linked to primary guardian atomically': "tx.studentGuardian.create({ data: { studentId: student.id, guardianId: guardian.id, relationship: 'Parent/Guardian', isPrimary: true } })" in service,
 }
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)
