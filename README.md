@@ -256,3 +256,7 @@ School Admin now has homework assignment management and grading, individual stud
 
 ## Build 1.67 — School announcements
 School Admin can publish in-app announcements to all portal users, selected roles or a specific class, with expiry and publish/unpublish controls. Teacher, Student and Parent portal APIs receive only announcements relevant to their assigned classes or linked children. No SMS, WhatsApp or paid external notification service is used. The Flutter screens will consume this feed during their app implementation phases. See `docs/IMPLEMENTATION_STATUS.md` for verification and release blockers.
+
+
+## Build 1.68 — Student App offline-first workflows
+Student mobile now includes encrypted seven-day offline data cache, a queued homework submission flow that syncs on the next refresh/reopen, detailed exam/homework/fee information, school announcements and assigned transport details. Parent transport details and Teacher numeric homework grading are also surfaced. Flutter analysis and widget tests are now part of CI. See `docs/IMPLEMENTATION_STATUS.md` for exact verification and remaining Parent/Teacher app and production release work.
