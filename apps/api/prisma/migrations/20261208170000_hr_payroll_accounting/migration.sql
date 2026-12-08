@@ -150,7 +150,7 @@ END;
 $$ LANGUAGE plpgsql;
 CREATE TRIGGER journal_entries_immutable BEFORE UPDATE OR DELETE ON "journal_entries" FOR EACH ROW EXECUTE FUNCTION prevent_posted_journal_mutation();
 
-CREATE OR REPLACE FUNCTION prevent_posted_journal_line_mutation() RETURNS trigger AS $
+CREATE OR REPLACE FUNCTION prevent_posted_journal_line_mutation() RETURNS trigger AS $func$
 DECLARE target_entry_id UUID;
 BEGIN
   IF TG_OP = 'DELETE' THEN target_entry_id := OLD."entryId"; ELSE target_entry_id := NEW."entryId"; END IF;
@@ -160,7 +160,7 @@ BEGIN
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$func$ LANGUAGE plpgsql;
 CREATE TRIGGER journal_lines_immutable BEFORE UPDATE OR DELETE ON "journal_lines" FOR EACH ROW EXECUTE FUNCTION prevent_posted_journal_line_mutation();
 
 -- Deferred constraints validate the complete journal after all nested lines are inserted.
