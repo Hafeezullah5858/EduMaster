@@ -2,6 +2,7 @@ import { Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Post, 
 import { CurrentUser } from '../auth/current-user.decorator';
 import { PortalAuthGuard } from '../auth/portal-auth.guard';
 import { PortalService } from './portal.service';
+import { SchoolAnnouncementsService } from '../school-announcements/school-announcements.service';
 import { CreateHomeworkDto, HomeworkFeedbackDto, SubmitHomeworkDto } from './homework.dto';
 import { TeacherAttendanceDto, TeacherResultDto } from './teacher-workflows.dto';
 import { SendParentTeacherMessageDto } from './messaging.dto';
@@ -11,7 +12,7 @@ type PortalUser = { sub: string; schoolId: string; role: string; portal: true };
 @Controller('portal')
 @UseGuards(PortalAuthGuard)
 export class PortalController {
-  constructor(private readonly portal: PortalService) {}
+  constructor(private readonly portal: PortalService, private readonly schoolAnnouncements: SchoolAnnouncementsService) {}
 
 
   @Get('messages/:studentId/:counterpartId') messages(@CurrentUser() user: PortalUser, @Param('studentId', new ParseUUIDPipe()) studentId: string, @Param('counterpartId', new ParseUUIDPipe()) counterpartId: string) {
@@ -40,6 +41,11 @@ export class PortalController {
   markAllNotificationsRead(@CurrentUser() user: PortalUser) {
     if (user.role !== 'student' && user.role !== 'parent') throw new ForbiddenException('Student or parent portal access required');
     return this.portal.markAllNotificationsRead(user.sub, user.schoolId);
+  }
+
+  @Get('announcements') announcements(@CurrentUser() user: PortalUser) {
+    if (!['student','teacher','parent'].includes(user.role)) throw new ForbiddenException('Student, teacher or parent portal access required');
+    return this.schoolAnnouncements.portalFeed(user.sub, user.schoolId, user.role);
   }
 
   @Get('me') me(@CurrentUser() user: PortalUser) { return this.portal.me(user.sub, user.schoolId, user.role); }
