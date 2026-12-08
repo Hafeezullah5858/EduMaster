@@ -61,7 +61,7 @@ class PortalApi {
   Future<Map<String, dynamic>> get(String path) async {
     final token = await _storage.read(key: 'accessToken');
     if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
-    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
+    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
     final body = _decode(response);
     if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Unable to load your information.'));
     return body;
@@ -70,7 +70,7 @@ class PortalApi {
   Future<List<dynamic>> getList(String path) async {
     final token = await _storage.read(key: 'accessToken');
     if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
-    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
+    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
     final value = jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = value is Map<String, dynamic> ? value : <String, dynamic>{};
@@ -163,7 +163,7 @@ class PortalApi {
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> payload) async {
     final token = await _storage.read(key: 'accessToken');
     if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
-    final response = await http.post(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode(payload)).timeout(const Duration(seconds: 20));
+    final response = await http.post(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode(payload)).timeout(const Duration(seconds: 8));
     final body = _decode(response);
     if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Unable to save your information.'));
     return body;
@@ -235,15 +235,23 @@ class _PortalHomeState extends State<PortalHome> {
     try {
       final api = PortalApi();
       final syncedHomework = widget.role == 'STUDENT' ? await api.syncPendingHomework() : 0;
-      final profile = await api.getCached('/portal/me');
-      final data = await api.getCached(_endpoint);
-      Map<String, dynamic> extra = {};
-      if (widget.role == 'STUDENT') extra = await api.getCached('/portal/student/learning');
-      if (widget.role == 'TEACHER') extra = await api.getCached('/portal/teacher/profile');
-      Map<String, dynamic> notificationData = {};
-      if (widget.role == 'STUDENT' || widget.role == 'PARENT') notificationData = await api.getCached('/portal/notifications');
-      Map<String, dynamic> announcementData = {'items': <dynamic>[], '_offlineCache': false};
-      try { announcementData = await api.getListCached('/portal/announcements'); } catch (_) { /* announcements are optional when the school disables this module */ }
+      final profileFuture = api.getCached('/portal/me');
+      final dataFuture = api.getCached(_endpoint);
+      final extraFuture = widget.role == 'STUDENT'
+          ? api.getCached('/portal/student/learning')
+          : widget.role == 'TEACHER'
+              ? api.getCached('/portal/teacher/profile')
+              : Future<Map<String, dynamic>>.value({});
+      final notificationsFuture = widget.role == 'STUDENT' || widget.role == 'PARENT'
+          ? api.getCached('/portal/notifications')
+          : Future<Map<String, dynamic>>.value({});
+      final announcementsFuture = api.getListCached('/portal/announcements').catchError((_) => <String, dynamic>{'items': <dynamic>[], '_offlineCache': false});
+      final results = await Future.wait<dynamic>([profileFuture, dataFuture, extraFuture, notificationsFuture, announcementsFuture]);
+      final profile = results[0] as Map<String, dynamic>;
+      final data = results[1] as Map<String, dynamic>;
+      final extra = results[2] as Map<String, dynamic>;
+      final notificationData = results[3] as Map<String, dynamic>;
+      final announcementData = results[4] as Map<String, dynamic>;
       final offline = profile['_offlineCache'] == true || data['_offlineCache'] == true || extra['_offlineCache'] == true || notificationData['_offlineCache'] == true || announcementData['_offlineCache'] == true;
       final pending = await api.pendingHomeworkCount();
       if (!mounted) return;
