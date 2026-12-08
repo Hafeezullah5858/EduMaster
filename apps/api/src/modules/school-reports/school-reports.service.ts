@@ -25,7 +25,7 @@ export class SchoolReportsService {
     const [results,attendance,homework,invoices]=await Promise.all([
       this.prisma.examResult.findMany({where:{schoolId,studentId,exam:dateRange?{examDate:dateRange}:undefined},orderBy:{exam:{examDate:'asc'}},select:{obtainedMarks:true,remarks:true,exam:{select:{title:true,examDate:true,totalMarks:true,subject:{select:{name:true,code:true}}}}}}),
       this.prisma.attendanceRecord.findMany({where:{schoolId,studentId,...(dateRange?{attendanceDate:dateRange}:{})},orderBy:{attendanceDate:'desc'},select:{attendanceDate:true,status:true}}),
-      this.prisma.homeworkSubmission.findMany({where:{schoolId,studentId,homework:dateRange?{createdAt:dateRange}:undefined},orderBy:{submittedAt:'desc'},select:{id:true,responseText:true,submittedAt:true,teacherFeedback:true,obtainedMarks:true,gradedAt:true,homework:{select:{title:true,totalMarks:true,dueDate:true}}}}),
+      student.classId ? this.prisma.homework.findMany({where:{schoolId,classId:student.classId,...(dateRange?{createdAt:dateRange}:{})},orderBy:{createdAt:'desc'},select:{id:true,title:true,totalMarks:true,dueDate:true,submissions:{where:{schoolId,studentId},select:{id:true,responseText:true,submittedAt:true,teacherFeedback:true,obtainedMarks:true,gradedAt:true}}}}) : Promise.resolve([]),
       this.prisma.feeInvoice.findMany({where:{schoolId,studentId,...(dateRange?{dueDate:dateRange}:{})},orderBy:{dueDate:'desc'},select:{id:true,invoiceNo:true,amount:true,dueDate:true,status:true,payments:{select:{amount:true,paidAt:true,method:true}}}}),
     ]);
     const examObtained=results.reduce((n,r)=>n+cents(r.obtainedMarks),0);
@@ -33,14 +33,15 @@ export class SchoolReportsService {
     const attendanceSummary={total:attendance.length,present:attendance.filter(x=>x.status==='PRESENT').length,absent:attendance.filter(x=>x.status==='ABSENT').length,late:attendance.filter(x=>x.status==='LATE').length,leave:attendance.filter(x=>x.status==='LEAVE').length};
     const invoiceTotal=invoices.reduce((n,x)=>n+cents(x.amount),0);
     const paidTotal=invoices.reduce((n,x)=>n+x.payments.reduce((p,v)=>p+cents(v.amount),0),0);
-    const homeworkGraded=homework.filter(x=>x.obtainedMarks!==null);
+    const homeworkItems=homework.map(x=>{const submission=x.submissions[0]??null;return {id:submission?.id??x.id,homework:{title:x.title,totalMarks:x.totalMarks,dueDate:x.dueDate},responseText:submission?.responseText??null,submittedAt:submission?.submittedAt??null,teacherFeedback:submission?.teacherFeedback??null,obtainedMarks:submission?.obtainedMarks??null,gradedAt:submission?.gradedAt??null,submissionStatus:submission?'SUBMITTED':'NOT_SUBMITTED'};});
+    const homeworkGraded=homeworkItems.filter(x=>x.obtainedMarks!==null);
     const homeworkObtained=homeworkGraded.reduce((n,x)=>n+cents(x.obtainedMarks),0);
     const homeworkTotal=homeworkGraded.reduce((n,x)=>n+cents(x.homework.totalMarks),0);
     return {
       generatedAt:new Date().toISOString(),period:{from:from??null,to:to??null},student,
       academics:{exams:results.map(x=>({title:x.exam.title,date:x.exam.examDate,subject:x.exam.subject.name,obtainedMarks:x.obtainedMarks,totalMarks:x.exam.totalMarks,remarks:x.remarks})),examCount:results.length,obtainedMarks:(examObtained/100).toFixed(2),totalMarks:(examTotal/100).toFixed(2),percentage:examTotal?((examObtained/examTotal)*100).toFixed(2):null},
       attendance:{...attendanceSummary,records:attendance},
-      homework:{assignedSubmissions:homework.length,graded:homeworkGraded.length,obtainedMarks:(homeworkObtained/100).toFixed(2),totalMarks:(homeworkTotal/100).toFixed(2),percentage:homeworkTotal?((homeworkObtained/homeworkTotal)*100).toFixed(2):null,items:homework},
+      homework:{assignedAssignments:homework.length,submitted:homeworkItems.filter(x=>x.submissionStatus==='SUBMITTED').length,graded:homeworkGraded.length,obtainedMarks:(homeworkObtained/100).toFixed(2),totalMarks:(homeworkTotal/100).toFixed(2),percentage:homeworkTotal?((homeworkObtained/homeworkTotal)*100).toFixed(2):null,items:homeworkItems},
       fees:{invoiceCount:invoices.length,invoicedPkr:(invoiceTotal/100).toFixed(2),paidPkr:(paidTotal/100).toFixed(2),outstandingPkr:(Math.max(0,invoiceTotal-paidTotal)/100).toFixed(2),invoices},
       currency:'PKR',
     };
