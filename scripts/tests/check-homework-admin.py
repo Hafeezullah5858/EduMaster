@@ -19,6 +19,7 @@ checks = {
     'homework routes require school administrator and UUID IDs': "['school_admin','super_admin']" in controller and 'new ParseUUIDPipe()' in controller,
     'module is registered and protected by existing homework policy': 'HomeworkAdminModule' in app and "path.startsWith('homework-admin')) return 'homework'" in guard,
     'student portal excludes archived homework and teacher marks are validated': 'isActive: true' in portal and 'obtainedMarks?: number' in portal_dto and 'homework total marks' in portal,
+    'resubmission clears previous grade and feedback': 'obtainedMarks: null, gradedAt: null' in portal,
     'School Admin UI creates assignments and reviews/grads submissions': 'schoolModuleVisibility.homework !== false' in page and 'createAdminHomework' in page and 'gradeAdminHomework' in page,
 }
 for label, ok in checks.items():
