@@ -29,7 +29,7 @@ jobs:
             exit 1
           fi
           SRC="$(dirname "$APPS_DIR")"
-          cp -a "${SRC}/." "${GITHUB_WORKSPACE}/"
+          tar -C "$SRC" --exclude='./.github' -cf - . | tar -C "$GITHUB_WORKSPACE" -xf -
 
       - name: Commit extracted source
         run: |
