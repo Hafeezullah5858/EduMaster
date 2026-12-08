@@ -63,6 +63,48 @@ jobs:
         working-directory: apps/api
         run: npm run build
 
+
+  postgres-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: edumaster
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: edumaster
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U edumaster -d edumaster"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://edumaster:ci-only@127.0.0.1:5432/edumaster?schema=public
+      DIRECT_URL: postgresql://edumaster:ci-only@127.0.0.1:5432/edumaster?schema=public
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install API dependencies
+        working-directory: apps/api
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Validate Prisma schema
+        working-directory: apps/api
+        run: npx prisma validate
+      - name: Apply all migrations to disposable PostgreSQL
+        working-directory: apps/api
+        run: npx prisma migrate deploy
+      - name: Verify migration state and generate Prisma Client
+        working-directory: apps/api
+        run: |
+          npx prisma migrate status
+          npx prisma generate
+
   mobile-tests:
     runs-on: ubuntu-latest
     steps:
