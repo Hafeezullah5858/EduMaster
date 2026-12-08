@@ -31,7 +31,8 @@
     "test:super-admin-bootstrap": "python3 ../../scripts/tests/check-super-admin-bootstrap.py",
     "test:auth-rate-limit": "python3 ../../scripts/tests/check-auth-rate-limit.py",
     "test:academic-admin": "python3 ../../scripts/tests/check-academic-admin-validation.py",
-    "test:admissions": "python3 ../../scripts/tests/check-admissions-validation.py"
+    "test:admissions": "python3 ../../scripts/tests/check-admissions-validation.py",
+    "test:admin-route-ids": "python3 ../../scripts/tests/check-admin-route-ids.py"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",
