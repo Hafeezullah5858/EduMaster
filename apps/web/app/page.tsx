@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 
-type Student = { id:string; admissionNo:string; firstName:string; lastName?:string|null; guardianName?:string|null; guardianPhone?:string|null; classId?:string|null; createdAt:string };
+type Student = { id:string; admissionNo:string; firstName:string; lastName?:string|null; guardianName?:string|null; guardianPhone?:string|null; classId?:string|null; isActive:boolean; createdAt:string };
 type SchoolClass = { id:string; name:string; gradeLevel?:number|null };
 type AttendanceStatus = 'PRESENT'|'ABSENT'|'LATE'|'LEAVE';
 type SuperSchool = { id:string; name:string; slug:string; email?:string|null; phone?:string|null; preferredLocale:string; status:'TRIAL'|'ACTIVE'|'SUSPENDED'|'CANCELLED'; createdAt:string; _count:{students:number;teachers:number;memberships:number} };
