@@ -8,7 +8,7 @@ import { LibraryService } from './library.service';
 @UseGuards(JwtAuthGuard)
 export class LibraryController {
   constructor(private readonly library: LibraryService) {}
-  private assertSchool(user: { schoolId?: string; role: string }) {
+  private assertSchool(user: { schoolId?: string; role: string }): asserts user is { schoolId: string; role: string } {
     if (!user.schoolId?.trim()) throw new ForbiddenException('A school-scoped account is required');
     if (!['school_admin', 'super_admin'].includes(user.role)) throw new ForbiddenException('Only school administrators can manage the library');
   }
