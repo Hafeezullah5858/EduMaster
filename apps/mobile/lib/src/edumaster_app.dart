@@ -321,11 +321,32 @@ class _PortalHomeState extends State<PortalHome> {
     catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')))); }
   }
 
+  Widget _transportCard(Map<String, dynamic> assignment) {
+    final vehicle = Map<String, dynamic>.from(assignment['vehicle'] as Map? ?? {});
+    final route = Map<String, dynamic>.from(vehicle['route'] as Map? ?? {});
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [const Icon(Icons.directions_bus_outlined, color: _blue), const SizedBox(width: 8), Text(tr('My school transport', 'میری اسکول ٹرانسپورٹ'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))]),
+          const SizedBox(height: 8),
+          Text('${tr('Route', 'روٹ')}: ${route['name'] ?? '—'}'),
+          Text('${tr('Vehicle', 'گاڑی')}: ${vehicle['vehicleNo'] ?? '—'} · ${vehicle['registrationNo'] ?? ''}'),
+          Text('${tr('Pickup point', 'پک اپ پوائنٹ')}: ${assignment['pickupPoint'] ?? '—'}'),
+          Text('${tr('Driver', 'ڈرائیور')}: ${vehicle['driverName'] ?? '—'} · ${vehicle['driverPhone'] ?? ''}'),
+          Text('${tr('Monthly fee', 'ماہانہ فیس')}: PKR ${assignment['monthlyFee'] ?? '0'}'),
+          Text('${tr('Start date', 'آغاز')}: ${assignment['startDate'] ?? '—'}'),
+        ]),
+      ),
+    );
+  }
+
   Widget _studentContent() {
     final learning = (_data['learning'] as Map<String, dynamic>?) ?? {};
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _SectionTitle(tr('My academic profile', 'میرا تعلیمی پروفائل')),
       _InfoCard(items: {'Admission number': _data['admissionNo'], 'Name': '${_data['firstName'] ?? ''} ${_data['lastName'] ?? ''}', 'Class': (_data['schoolClass'] as Map?)?['name']}),
+      if (_data['transportAssignment'] is Map && (_data['transportAssignment'] as Map)['isActive'] == true) _transportCard(Map<String, dynamic>.from(_data['transportAssignment'] as Map)),
       _SectionTitle(tr('Timetable', 'ٹائم ٹیبل')), _JsonList(items: learning['timetable'], empty: tr('No timetable published yet.', 'ابھی ٹائم ٹیبل موجود نہیں۔'), title: (m) => '${m['subject']?['name'] ?? 'Class'} · ${m['startsAt'] ?? ''}', subtitle: (m) => '${m['teacher']?['firstName'] ?? ''} ${m['teacher']?['lastName'] ?? ''}  ${m['room'] ?? ''}'),
       _SectionTitle(tr('Homework', 'ہوم ورک')),
       if ((learning['homework'] as List? ?? []).isEmpty) Text(tr('No homework assigned.', 'کوئی ہوم ورک نہیں دیا گیا۔')),
@@ -578,6 +599,7 @@ class _PortalHomeState extends State<PortalHome> {
       ...students.map((link) { final student = (link['student'] as Map<String, dynamic>?) ?? {}; return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('${student['firstName'] ?? ''} ${student['lastName'] ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)), Text('${student['admissionNo'] ?? ''} · ${(student['schoolClass'] as Map?)?['name'] ?? 'Class not assigned'}'), Text('${link['relationship'] ?? ''} ${link['isPrimary'] == true ? '· Primary guardian' : ''}', style: const TextStyle(color: Colors.black54)),
         const Divider(),
+        if (student['transportAssignment'] is Map && (student['transportAssignment'] as Map)['isActive'] == true) _transportCard(Map<String, dynamic>.from(student['transportAssignment'] as Map)),
         if (student['id'] != null && ((student['schoolClass'] as Map?)?['teacherAssignments'] as List? ?? []).isNotEmpty)
           ...(((student['schoolClass'] as Map)['teacherAssignments'] as List).map((assignment) { final teacher = Map<String, dynamic>.from((assignment as Map)['teacher'] as Map); return Padding(padding: const EdgeInsets.only(bottom: 6), child: OutlinedButton.icon(onPressed: () => _openMessageThread(studentId: student['id'].toString(), counterpartId: teacher['id'].toString(), title: '${teacher['firstName'] ?? ''} ${teacher['lastName'] ?? ''}'), icon: const Icon(Icons.chat_bubble_outline), label: Text('${tr('Message teacher', 'استاد کو پیغام')}: ${teacher['firstName'] ?? ''} ${teacher['lastName'] ?? ''}'))); })),
         Text(tr('Attendance', 'حاضری'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['attendance'], (m) => '${m['attendanceDate'] ?? ''} · ${m['status'] ?? ''}'),
