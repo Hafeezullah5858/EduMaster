@@ -29,8 +29,7 @@ jobs:
             exit 1
           fi
           SRC="$(dirname "$APPS_DIR")"
-          cp -a "$SRC"/. .
-          rm -rf .git
+          cp -a "$SRC"/.
 
       - name: Commit extracted source
         run: |
