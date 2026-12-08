@@ -30,6 +30,26 @@ android {
         versionName = flutter.versionName
     }
 
+
+    flavorDimensions "portal"
+    productFlavors {
+        teacher {
+            dimension "portal"
+            applicationIdSuffix ".teacher"
+            resValue "string", "app_name", "EduMaster Teacher"
+        }
+        student {
+            dimension "portal"
+            applicationIdSuffix ".student"
+            resValue "string", "app_name", "EduMaster Student"
+        }
+        parent {
+            dimension "portal"
+            applicationIdSuffix ".parent"
+            resValue "string", "app_name", "EduMaster Parent"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
