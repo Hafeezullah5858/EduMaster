@@ -180,7 +180,7 @@ export class SuperAdminService {
     if (!valid) throw new ConflictException(`Invalid value for platform setting: ${key}`);
     return this.prisma.$transaction(async (tx) => {
       const setting = await tx.platformSetting.upsert({ where: { key }, create: { key, value: value as Prisma.InputJsonValue, updatedByUserId: actorUserId }, update: { value: value as Prisma.InputJsonValue, updatedByUserId: actorUserId } });
-      await tx.platformAuditLog.create({ data: { actorUserId, action: 'platform_setting.updated', entityType: 'platform_setting', entityId: setting.id, metadata: { key, value } } });
+      await tx.platformAuditLog.create({ data: { actorUserId, action: 'platform_setting.updated', entityType: 'platform_setting', entityId: setting.id, metadata: { key, value: value as Prisma.InputJsonValue } } });
       return { key: setting.key, value: setting.value, configured: true };
     });
   }
