@@ -264,3 +264,9 @@ Student mobile now includes encrypted seven-day offline data cache, a queued hom
 
 ## Build 1.69 — Parent and Teacher app workflows
 Parent mobile now displays each linked child's timetable, homework/submission/grading status, exam results, attendance, fees and transport details, while retaining teacher messaging, notifications and announcements. Teacher mobile now supports offline attendance queue/sync and in-app notifications for homework submission/grading. No external paid notification provider is used. Flutter analysis/tests and API/web builds passed in CI; see `docs/IMPLEMENTATION_STATUS.md` for remaining production release blockers.
+
+
+## Build 1.70 — HR, payroll, accounting and homework administration
+School Admin now has employee and payroll management, manual salary payment recording, double-entry accounting with account ledgers and trial balance, plus homework assignment creation, submission review, numeric grading and archive controls. Posted journals are immutable and homework grades are constrained to assignment totals. See `docs/IMPLEMENTATION_STATUS.md` for verification status and remaining release blockers.
+
+**Verification note:** the latest API and Next.js builds passed on the upgrade branch. The corrected full regression suite is queued for re-run. Real PostgreSQL migration execution and DB-backed integration/E2E verification remain outstanding.
