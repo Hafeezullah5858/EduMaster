@@ -16,7 +16,7 @@ checks = {
     'attendance upsert is school scoped and audited': 'employeeAttendance.upsert' in service and 'hr.employee.attendance.recorded' in service,
     'leave creation blocks overlapping pending or approved leave': "status:{in:['PENDING','APPROVED']}" in service and 'isolationLevel:\'Serializable\'' in service,
     'leave approval checks conflicts and uses atomic pending transition': "status:'APPROVED'" in service and "status:'PENDING'" in service and 'updateMany' in service,
-    'controller exposes school-admin attendance and leave routes': all(x in controller for ["@Get('attendance')","@Post('attendance')","@Get('leaves')","@Post('leaves')","@Post('leaves/:id/review')"]),
+    'controller exposes school-admin attendance and leave routes': all(x in controller for x in ["@Get('attendance')","@Post('attendance')","@Get('leaves')","@Post('leaves')","@Post('leaves/:id/review')"]),
     'School Admin HR UI supports staff attendance and leave approvals': 'saveEmployeeAttendance' in page and 'submitEmployeeLeave' in page and 'reviewEmployeeLeave' in page,
 }
 for label, ok in checks.items():
