@@ -162,3 +162,26 @@ BEGIN
 END;
 $ LANGUAGE plpgsql;
 CREATE TRIGGER journal_lines_immutable BEFORE UPDATE OR DELETE ON "journal_lines" FOR EACH ROW EXECUTE FUNCTION prevent_posted_journal_line_mutation();
+
+-- Deferred constraints validate the complete journal after all nested lines are inserted.
+CREATE OR REPLACE FUNCTION assert_journal_entry_balanced() RETURNS trigger AS $$
+DECLARE target_entry_id UUID; debit_total DECIMAL(14,2); credit_total DECIMAL(14,2);
+BEGIN
+  IF TG_TABLE_NAME = 'journal_entries' THEN target_entry_id := NEW."id";
+  ELSIF TG_OP = 'DELETE' THEN target_entry_id := OLD."entryId";
+  ELSE target_entry_id := NEW."entryId";
+  END IF;
+  SELECT COALESCE(SUM("debit"),0), COALESCE(SUM("credit"),0)
+    INTO debit_total, credit_total FROM journal_lines WHERE "entryId" = target_entry_id;
+  IF debit_total <= 0 OR debit_total <> credit_total THEN
+    RAISE EXCEPTION 'Journal entry must contain equal, non-zero debit and credit totals' USING ERRCODE = '23514';
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+CREATE CONSTRAINT TRIGGER journal_entries_balanced
+  AFTER INSERT OR UPDATE ON "journal_entries"
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_journal_entry_balanced();
+CREATE CONSTRAINT TRIGGER journal_lines_balanced
+  AFTER INSERT OR UPDATE OR DELETE ON "journal_lines"
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_journal_entry_balanced();
