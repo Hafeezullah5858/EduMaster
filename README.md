@@ -240,3 +240,9 @@ School-scoped administrators can now retrieve timetable entries with optional cl
 
 ## Build 1.64 — in-app fee notifications
 Fee voucher and payment status updates are stored in the database and displayed through the student/parent portal notification API. SMS, WhatsApp, email messaging, paid notification providers, Firebase push delivery, and online payment gateways are not used. See `docs/BUILD_1.64_IN_APP_FEE_NOTIFICATIONS.md`.
+
+
+## Build 1.65 — HR, payroll and accounting
+The School Admin portal now includes employee records, monthly payroll preparation/finalization and manual salary-payment recording, plus a chart of accounts, balanced double-entry journal posting, account ledgers and trial balance. Posted journals are immutable and corrections require a reversing entry. These modules are school-scoped and controlled by Super Admin module policies. No payment gateway is used. See `docs/IMPLEMENTATION_STATUS.md` for build verification and outstanding production blockers.
+
+**Release status:** this remains an upgrade branch, not a live production deployment. Real PostgreSQL migration execution, database-backed integration/E2E tests, remaining Admin reporting/homework workflows, and the later mobile-app phases are still required.
