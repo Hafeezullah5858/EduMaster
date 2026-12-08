@@ -24,5 +24,6 @@ import { HrPayrollModule } from './hr-payroll/hr-payroll.module';
 import { AccountingModule } from './accounting/accounting.module';
 import { HomeworkAdminModule } from './homework-admin/homework-admin.module';
 import { SchoolReportsModule } from './school-reports/school-reports.module';
-@Module({ imports: [ConfigModule.forRoot({ isGlobal: true }), AuthModule, StudentsModule, AdmissionsModule, AttendanceModule, FeesModule, ClassesModule, PortalModule, AcademicAdminModule, DashboardModule, TeachersModule, GuardiansModule, SuperAdminModule, OperationalAlertsModule, SystemHealthModule, LibraryModule, TransportModule, HrPayrollModule, AccountingModule, HomeworkAdminModule, SchoolReportsModule], controllers: [HealthController], providers: [PrismaService, { provide: APP_GUARD, useClass: AuthRateLimitGuard }] })
+import { SchoolAnnouncementsModule } from './school-announcements/school-announcements.module';
+@Module({ imports: [ConfigModule.forRoot({ isGlobal: true }), AuthModule, StudentsModule, AdmissionsModule, AttendanceModule, FeesModule, ClassesModule, PortalModule, AcademicAdminModule, DashboardModule, TeachersModule, GuardiansModule, SuperAdminModule, OperationalAlertsModule, SystemHealthModule, LibraryModule, TransportModule, HrPayrollModule, AccountingModule, HomeworkAdminModule, SchoolReportsModule, SchoolAnnouncementsModule], controllers: [HealthController], providers: [PrismaService, { provide: APP_GUARD, useClass: AuthRateLimitGuard }] })
 export class AppModule {}
