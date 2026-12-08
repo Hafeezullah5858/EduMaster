@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
@@ -26,45 +28,144 @@ class _EduMasterAppState extends State<EduMasterApp> {
   );
 }
 
+class PortalApiException implements Exception {
+  const PortalApiException(this.statusCode, this.message);
+  final int statusCode;
+  final String message;
+  @override String toString() => message;
+}
+
 class PortalApi {
+  static bool isNetworkError(Object error) => error is SocketException || error is TimeoutException || error is http.ClientException;
+
+  Future<String> _cacheKey(String path) async {
+    final owner = await _storage.read(key: 'portalCacheOwner') ?? 'default';
+    final encodedPath = base64Url.encode(utf8.encode(path)).replaceAll('=', '');
+    return 'portal_cache_${owner}_${encodedPath}';
+  }
+
   Future<Map<String, dynamic>> login({required String school, required String role, required String identifier, required String code}) async {
     final response = await http.post(Uri.parse('$_apiBase/auth/portal/login'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'schoolSlug': school.trim(), 'role': role, 'identifier': identifier.trim(), 'accessCode': code.trim().toUpperCase()})).timeout(const Duration(seconds: 20));
     final body = _decode(response);
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_message(body, 'Login failed. Check your school ID and access code.'));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Login failed. Check your school ID and access code.'));
+    final owner = base64Url.encode(utf8.encode('${school.trim().toLowerCase()}|${role.toUpperCase()}|${identifier.trim().toLowerCase()}')).replaceAll('=', '');
+    final previousOwner = await _storage.read(key: 'portalCacheOwner');
+    if (previousOwner != owner) await _storage.deleteAll();
+    await _storage.write(key: 'portalCacheOwner', value: owner);
     await _storage.write(key: 'accessToken', value: body['accessToken'] as String?);
     await _storage.write(key: 'portalRole', value: role);
     await _storage.write(key: 'displayName', value: body['displayName'] as String? ?? '');
     return body;
   }
+
   Future<Map<String, dynamic>> get(String path) async {
     final token = await _storage.read(key: 'accessToken');
-    if (token == null || token.isEmpty) throw Exception('Please sign in again.');
+    if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
     final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
     final body = _decode(response);
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_message(body, 'Unable to load your information.'));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Unable to load your information.'));
     return body;
   }
+
   Future<List<dynamic>> getList(String path) async {
     final token = await _storage.read(key: 'accessToken');
-    if (token == null || token.isEmpty) throw Exception('Please sign in again.');
+    if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
     final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
     final value = jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = value is Map<String, dynamic> ? value : <String, dynamic>{};
-      throw Exception(_message(body, 'Unable to load messages.'));
+      throw PortalApiException(response.statusCode, _message(body, 'Unable to load information.'));
     }
     if (value is List) return value;
     throw Exception('Unexpected response from the server.');
   }
+
+  Future<Map<String, dynamic>> getCached(String path) async {
+    try {
+      final data = await get(path);
+      final savedAt = DateTime.now().toUtc().toIso8601String();
+      await _storage.write(key: await _cacheKey(path), value: jsonEncode({'data': data, 'savedAt': savedAt}));
+      return {...data, '_offlineCache': false, '_cacheUpdatedAt': savedAt};
+    } catch (error) {
+      if (!isNetworkError(error)) rethrow;
+      final raw = await _storage.read(key: await _cacheKey(path));
+      if (raw == null) rethrow;
+      try {
+        final cached = jsonDecode(raw) as Map<String, dynamic>;
+        final savedAt = DateTime.tryParse(cached['savedAt']?.toString() ?? '');
+        if (savedAt == null || DateTime.now().toUtc().difference(savedAt.toUtc()) > const Duration(days: 7)) throw error;
+        final data = Map<String, dynamic>.from(cached['data'] as Map);
+        return {...data, '_offlineCache': true, '_cacheUpdatedAt': savedAt.toIso8601String()};
+      } catch (_) { throw error; }
+    }
+  }
+
+  Future<Map<String, dynamic>> getListCached(String path) async {
+    try {
+      final data = await getList(path);
+      final savedAt = DateTime.now().toUtc().toIso8601String();
+      await _storage.write(key: await _cacheKey(path), value: jsonEncode({'data': data, 'savedAt': savedAt}));
+      return {'items': data, '_offlineCache': false, '_cacheUpdatedAt': savedAt};
+    } catch (error) {
+      if (!isNetworkError(error)) rethrow;
+      final raw = await _storage.read(key: await _cacheKey(path));
+      if (raw == null) rethrow;
+      try {
+        final cached = jsonDecode(raw) as Map<String, dynamic>;
+        final savedAt = DateTime.tryParse(cached['savedAt']?.toString() ?? '');
+        if (savedAt == null || DateTime.now().toUtc().difference(savedAt.toUtc()) > const Duration(days: 7)) throw error;
+        final items = cached['data'] as List;
+        return {'items': items, '_offlineCache': true, '_cacheUpdatedAt': savedAt.toIso8601String()};
+      } catch (_) { throw error; }
+    }
+  }
+
+  Future<void> queuePendingHomework(String homeworkId, String responseText) async {
+    final raw = await _storage.read(key: 'pendingHomeworkQueue');
+    final queue = raw == null ? <dynamic>[] : (jsonDecode(raw) as List);
+    queue.removeWhere((item) => item is Map && item['homeworkId'] == homeworkId);
+    queue.add({'homeworkId': homeworkId, 'responseText': responseText, 'queuedAt': DateTime.now().toUtc().toIso8601String()});
+    await _storage.write(key: 'pendingHomeworkQueue', value: jsonEncode(queue));
+  }
+
+  Future<int> pendingHomeworkCount() async {
+    final raw = await _storage.read(key: 'pendingHomeworkQueue');
+    if (raw == null) return 0;
+    try { return (jsonDecode(raw) as List).length; } catch (_) { return 0; }
+  }
+
+  Future<int> syncPendingHomework() async {
+    final raw = await _storage.read(key: 'pendingHomeworkQueue');
+    if (raw == null) return 0;
+    final queue = (jsonDecode(raw) as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    final remaining = <Map<String, dynamic>>[];
+    var synced = 0;
+    for (final item in queue) {
+      try {
+        await post('/portal/student/homework/${Uri.encodeComponent(item['homeworkId'].toString())}/submit', {'responseText': item['responseText']});
+        synced++;
+      } catch (error) {
+        remaining.add(item);
+        if (isNetworkError(error)) {
+          remaining.addAll(queue.skip(synced + remaining.length));
+          break;
+        }
+      }
+    }
+    await _storage.write(key: 'pendingHomeworkQueue', value: jsonEncode(remaining));
+    return synced;
+  }
+
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> payload) async {
     final token = await _storage.read(key: 'accessToken');
-    if (token == null || token.isEmpty) throw Exception('Please sign in again.');
+    if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
     final response = await http.post(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode(payload)).timeout(const Duration(seconds: 20));
     final body = _decode(response);
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_message(body, 'Unable to save your information.'));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Unable to save your information.'));
     return body;
   }
-  Future<void> logout() async { await _storage.delete(key: 'accessToken'); await _storage.delete(key: 'portalRole'); await _storage.delete(key: 'displayName'); }
+
+  Future<void> logout() async { await _storage.deleteAll(); }
 }
 Map<String, dynamic> _decode(http.Response response) {
   final value = jsonDecode(response.body);
