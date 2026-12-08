@@ -21,6 +21,7 @@ export class JwtAuthGuard implements CanActivate {
     if (path.startsWith('fees')) return 'fees';
     if (path.startsWith('library')) return 'library';
     if (path.startsWith('transport')) return 'transport';
+    if (path.startsWith('school-reports')) return 'reports';
     if (path.startsWith('homework-admin')) return 'homework';
     if (path.startsWith('hr-payroll')) return 'hr_payroll';
     if (path.startsWith('accounting')) return 'accounting';
