@@ -46,7 +46,8 @@
     "test:accounting": "python3 ../../scripts/tests/check-accounting.py",
     "test:homework-admin": "python3 ../../scripts/tests/check-homework-admin.py",
     "test:school-reports": "python3 ../../scripts/tests/check-school-reports.py",
-    "test:school-announcements": "python3 ../../scripts/tests/check-school-announcements.py"
+    "test:school-announcements": "python3 ../../scripts/tests/check-school-announcements.py",
+    "test:parent-portal": "python3 ../../scripts/tests/check-parent-portal.py"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",
