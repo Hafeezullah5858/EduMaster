@@ -24,3 +24,18 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER homework_submission_grade_limit
   BEFORE INSERT OR UPDATE OF "schoolId","homeworkId","obtainedMarks" ON "homework_submissions"
   FOR EACH ROW EXECUTE FUNCTION enforce_homework_grade_limit();
+CREATE OR REPLACE FUNCTION enforce_homework_total_marks_change() RETURNS trigger AS $$
+BEGIN
+  IF NEW."totalMarks" < OLD."totalMarks" AND EXISTS (
+    SELECT 1 FROM homework_submissions s
+    WHERE s."homeworkId" = OLD."id" AND s."schoolId" = OLD."schoolId"
+      AND s."obtainedMarks" > NEW."totalMarks"
+  ) THEN
+    RAISE EXCEPTION 'Homework total marks cannot be lower than an awarded score' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER homework_total_marks_guard
+  BEFORE UPDATE OF "totalMarks" ON "homeworks"
+  FOR EACH ROW EXECUTE FUNCTION enforce_homework_total_marks_change();
