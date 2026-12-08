@@ -36,6 +36,7 @@ jobs:
           python scripts/tests/check-hr-payroll.py
           python scripts/tests/check-accounting.py
           python scripts/tests/check-homework-admin-grading.py
+          python scripts/tests/check-hr-attendance-leave.py
           python scripts/tests/check-homework-admin.py
           python scripts/tests/check-school-reports.py
           python scripts/tests/check-school-announcements.py
