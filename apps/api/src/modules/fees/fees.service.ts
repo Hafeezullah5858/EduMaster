@@ -89,8 +89,8 @@ export class FeesService {
       where: {
         schoolId, isActive: true, revokedAt: null,
         OR: [
-          { role: 'STUDENT', studentId: invoice.studentId },
-          ...(guardianIds.length ? [{ role: 'PARENT', guardianId: { in: guardianIds } }] : []),
+          { role: 'STUDENT' as const, studentId: invoice.studentId },
+          ...(guardianIds.length ? [{ role: 'PARENT' as const, guardianId: { in: guardianIds } }] : []),
         ],
       },
       select: { id: true },
