@@ -101,7 +101,7 @@ jobs:
         run: npx prisma migrate deploy
       - name: Execute cross-tenant isolation regression checks
         working-directory: apps/api
-        run: psql "${DIRECT_URL%%\?*}" -v ON_ERROR_STOP=1 -f ../../scripts/tests/tenant-guard-integration.sql
+        run: psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f ../../scripts/tests/tenant-guard-integration.sql
       - name: Verify migration state and generate Prisma Client
         working-directory: apps/api
         run: |
