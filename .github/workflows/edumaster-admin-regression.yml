@@ -169,40 +169,7 @@ jobs:
           path: /tmp/edumaster-*-debug.apk
           if-no-files-found: error
 
-  ios-debug-builds:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout feature branch
-        uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.24.5'
-          channel: stable
-      - name: Resolve mobile dependencies
-        working-directory: apps/mobile
-        run: flutter pub get
-      - name: Build Teacher iOS app without signing
-        working-directory: apps/mobile
-        run: |
-          flutter build ios --no-codesign --debug --flavor teacher -t lib/main_teacher.dart
-          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app /tmp/edumaster-teacher-ios-debug.zip
-      - name: Build Student iOS app without signing
-        working-directory: apps/mobile
-        run: |
-          flutter build ios --no-codesign --debug --flavor student -t lib/main_student.dart
-          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app /tmp/edumaster-student-ios-debug.zip
-      - name: Build Parent iOS app without signing
-        working-directory: apps/mobile
-        run: |
-          flutter build ios --no-codesign --debug --flavor parent -t lib/main_parent.dart
-          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app /tmp/edumaster-parent-ios-debug.zip
-      - name: Upload unsigned iOS app bundles
-        uses: actions/upload-artifact@v4
-        with:
-          name: edumaster-ios-debug-apps
-          path: /tmp/edumaster-*-ios-debug.zip
-          if-no-files-found: error
+  # iOS builds are intentionally deferred until Web and Android pass practical device verification.
 
   docker-builds:
     runs-on: ubuntu-latest
