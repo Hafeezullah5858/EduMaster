@@ -203,3 +203,13 @@ jobs:
           name: edumaster-ios-debug-apps
           path: /tmp/edumaster-*-ios-debug.zip
           if-no-files-found: error
+
+  docker-builds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Build production API container
+        run: docker build -f apps/api/Dockerfile -t edumaster-api:ci apps/api
+      - name: Build production web container
+        run: docker build -f apps/web/Dockerfile -t edumaster-web:ci apps/web
