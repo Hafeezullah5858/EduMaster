@@ -5,7 +5,7 @@ type LoginRequest = { method: string; path: string; ip?: string; socket?: { remo
 type LoginResponse = { setHeader(name: string, value: string): void };
 
 @Injectable()
-export class AuthRateLimitGuard implements CanActivate {
+export class AuthRateLimitGuard {
   private readonly buckets = new Map<string, Bucket>();
   private readonly windowMs = Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS ?? 60_000);
   private readonly maxEntries = 10_000;
@@ -16,6 +16,7 @@ export class AuthRateLimitGuard implements CanActivate {
     const res = http.getResponse<LoginResponse>();
     const path = `${req.method} ${req.path}`;
     const policies: Record<string, number> = {
+      'POST /api/v1/auth/register-school': 5,
       'POST /api/v1/auth/login': 10,
       'POST /api/v1/auth/portal/login': 12,
       'POST /api/v1/auth/reset-password': 5,
