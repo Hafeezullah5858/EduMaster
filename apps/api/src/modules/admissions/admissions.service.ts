@@ -40,9 +40,16 @@ export class AdmissionsService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const student = await tx.student.create({ data: { schoolId, admissionNo, firstName: application.firstName, lastName: application.lastName, dateOfBirth: application.dateOfBirth, guardianName: application.guardianName, guardianPhone: application.guardianPhone, classId } });
+        const guardian = await tx.guardian.create({ data: {
+          schoolId,
+          guardianCode: `ADM-${application.id}`,
+          fullName: application.guardianName,
+          phone: application.guardianPhone,
+        } });
+        await tx.studentGuardian.create({ data: { studentId: student.id, guardianId: guardian.id, relationship: 'Parent/Guardian', isPrimary: true } });
         const updated = await tx.admissionApplication.updateMany({ where: { id, schoolId, status: 'PENDING' }, data: { status: 'APPROVED', reviewNote: dto.reviewNote?.trim() || null, studentId: student.id, reviewedAt: new Date() } });
         if (updated.count !== 1) throw new ConflictException('Application was already reviewed');
-        return { application: await tx.admissionApplication.findFirstOrThrow({ where: { id, schoolId } }), student };
+        return { application: await tx.admissionApplication.findFirstOrThrow({ where: { id, schoolId } }), student, guardian };
       }, { isolationLevel: 'Serializable' });
     } catch (error: any) {
       if (error?.code === 'P2002') throw new ConflictException('Admission number already exists in this school');

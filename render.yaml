@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: edumaster-api
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Hafeezullah5858/EduMaster
+    branch: edumaster-admin-upgrade
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+
+  - type: web
+    name: edumaster-web
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/Hafeezullah5858/EduMaster
+    branch: edumaster-admin-upgrade
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: ./apps/web
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_SERVER_URL
+        sync: false

@@ -3,20 +3,31 @@
 Bilingual English/Urdu school and college management platform, designed as a multi-tenant SaaS product.
 
 ## Current delivery status
-This source package contains the product foundation plus the latest implementation milestone:
-- Next.js web portal shell with English/Urdu language toggle and RTL
-- Flutter mobile starter with English/Urdu locale support
-- NestJS API with health endpoint, authentication and Super Admin operational-alert API (list/filter/acknowledge/resolve)
-- PostgreSQL + Prisma data model for schools, users, memberships, subscriptions, academic years, classes, students, attendance, fee invoices and payments
-- JWT authentication, password hashing, school membership authorization scaffolding
-- School-scoped student CRUD API scaffolding
-- Fee invoice and payment APIs with school scoping, role checks, transaction-safe balance validation, and partial/paid status updates
-- School-scoped class list/create API with administrator role checks and per-school class-name uniqueness in the Prisma schema
-- API startup refusal when the JWT signing secret is missing or weak; stricter attendance date validation
-- Docker Compose for PostgreSQL
 
-**This is an incremental development build, not a production-complete ERP.** Several modules are represented in the database schema and API structure but still need full UI workflows, validation, automated tests, payment gateway integration, deployment configuration, security review and end-to-end verification. Do not onboard paying schools until the production readiness checklist is completed.
+The active development source is on the `edumaster-admin-upgrade` branch. It is a substantially expanded multi-tenant ERP implementation, but it is **not yet certified for production or live school onboarding**.
 
+### Implemented source scope
+- Super Admin control plane: school registry, plans/subscriptions, manually recorded subscription payments, invitations, platform/school module controls, user administration, MFA, session revocation, audit exports, operational alerts, support, announcements, settings and health checks.
+- School Admin workflows: admissions and approval, students, teachers, guardians and guardian links, classes, subjects, teacher assignments, timetable, exams/results, attendance, fee vouchers and manual payments, homework/grading, library circulation, transport, HR attendance/leave/payroll, accounting journals, school announcements and reports.
+- Teacher, Student and Parent portals: individual school-issued access-code login, role-scoped profiles and workflows, homework submission/review, results, attendance, linked-child views, parent-teacher messaging, announcements and in-app notifications.
+- In-app notification delivery uses the application/database only. No SMS, WhatsApp, paid push service or payment gateway is part of the agreed scope; fee payments and SaaS subscription payments are recorded manually by authorized administrators.
+- Flutter has separate Teacher, Student and Parent Android flavors and iOS schemes, with English/Urdu support. Limited offline queues exist for student homework and teacher attendance.
+- PostgreSQL/Prisma schema and additive migrations, tenant-scope guard migrations, backup/restore scripts, deployment templates and static regression checks are included.
+
+### Repository verification snapshot
+- 21 API module directories, 51 Prisma models, 33 migration folders and 53 Python static regression scripts are present on the development branch.
+- GitHub Actions has completed successful Next.js and NestJS builds, Flutter analysis/tests, and Android/iOS **debug / unsigned** build jobs on recent revisions. The complete static regression job is being repaired and must pass on the latest commit before this snapshot can be treated as verified.
+- Build success and source-level checks do not prove live PostgreSQL migration correctness, tenant isolation under real database execution, complete end-to-end workflows, or production readiness.
+
+### Outstanding release gates
+- Run the full static suite cleanly, then add/complete API integration and end-to-end tests against a disposable PostgreSQL database.
+- Execute and verify the entire migration chain from an empty database and a representative upgrade database; review tenant constraints and add PostgreSQL Row-Level Security where appropriate.
+- Finish student file/attachment submission and learning-material downloads; improve offline retry, conflict resolution and manual recovery.
+- Complete mobile UI/accessibility/device testing, confirm final app identifiers and branding, and create signed release builds with the owner's store credentials.
+- Run dependency/vulnerability scanning, privacy and legal review, backup/restore drills, load testing, monitoring and an independent security review.
+- Configure the owner's production domain, hosting/database account and secrets. No live server, domain, production database or production credentials are connected by this repository.
+
+Do not onboard paying schools or describe this build as production-ready until the release gates above pass.
 ## Stack
 - Web: Next.js 14 / React
 - API: NestJS / TypeScript
@@ -240,3 +251,37 @@ School-scoped administrators can now retrieve timetable entries with optional cl
 
 ## Build 1.64 — in-app fee notifications
 Fee voucher and payment status updates are stored in the database and displayed through the student/parent portal notification API. SMS, WhatsApp, email messaging, paid notification providers, Firebase push delivery, and online payment gateways are not used. See `docs/BUILD_1.64_IN_APP_FEE_NOTIFICATIONS.md`.
+
+
+## Build 1.65 — HR, payroll and accounting
+The School Admin portal now includes employee records, monthly payroll preparation/finalization and manual salary-payment recording, plus a chart of accounts, balanced double-entry journal posting, account ledgers and trial balance. Posted journals are immutable and corrections require a reversing entry. These modules are school-scoped and controlled by Super Admin module policies. No payment gateway is used. See `docs/IMPLEMENTATION_STATUS.md` for build verification and outstanding production blockers.
+
+**Release status:** this remains an upgrade branch, not a live production deployment. Real PostgreSQL migration execution, database-backed integration/E2E tests, remaining Admin reporting/homework workflows, and the later mobile-app phases are still required.
+
+
+## Build 1.66 — Homework, reports and admin completion work
+School Admin now has homework assignment management and grading, individual student report cards, class exam rankings and CSV exports. The HR module supports employee lifecycle management and manual payroll payment methods; Accounting includes double-entry journals and trial balances. Admissions is also covered by Super Admin module controls. See `docs/IMPLEMENTATION_STATUS.md` for CI verification and the remaining database/deployment blockers.
+
+**Production status:** this feature branch is not yet a live release. PostgreSQL migrations still require a backed-up target database and runtime verification; database integration/E2E testing and the later Teacher, Student and Parent app work remain outstanding.
+
+
+## Build 1.67 — School announcements
+School Admin can publish in-app announcements to all portal users, selected roles or a specific class, with expiry and publish/unpublish controls. Teacher, Student and Parent portal APIs receive only announcements relevant to their assigned classes or linked children. No SMS, WhatsApp or paid external notification service is used. The Flutter screens will consume this feed during their app implementation phases. See `docs/IMPLEMENTATION_STATUS.md` for verification and release blockers.
+
+
+## Build 1.68 — Student App offline-first workflows
+Student mobile now includes encrypted seven-day offline data cache, a queued homework submission flow that syncs on the next refresh/reopen, detailed exam/homework/fee information, school announcements and assigned transport details. Parent transport details and Teacher numeric homework grading are also surfaced. Flutter analysis and widget tests are now part of CI. See `docs/IMPLEMENTATION_STATUS.md` for exact verification and remaining Parent/Teacher app and production release work.
+
+
+## Build 1.69 — Parent and Teacher app workflows
+Parent mobile now displays each linked child's timetable, homework/submission/grading status, exam results, attendance, fees and transport details, while retaining teacher messaging, notifications and announcements. Teacher mobile now supports offline attendance queue/sync and in-app notifications for homework submission/grading. No external paid notification provider is used. Flutter analysis/tests and API/web builds passed in CI; see `docs/IMPLEMENTATION_STATUS.md` for remaining production release blockers.
+
+
+## Build 1.70 — HR, payroll, accounting and homework administration
+School Admin now has employee and payroll management, manual salary payment recording, double-entry accounting with account ledgers and trial balance, plus homework assignment creation, submission review, numeric grading and archive controls. Posted journals are immutable and homework grades are constrained to assignment totals. See `docs/IMPLEMENTATION_STATUS.md` for verification status and remaining release blockers.
+
+**Verification note:** the latest API and Next.js builds passed on the upgrade branch. The corrected full regression suite is queued for re-run. Real PostgreSQL migration execution and DB-backed integration/E2E verification remain outstanding.
+
+
+## Build 1.71 — HR attendance and leave management
+HR now also supports daily employee attendance, check-in/check-out records, leave requests, overlapping leave protection, and admin approval/rejection with audit history. See `docs/IMPLEMENTATION_STATUS.md` for CI and database verification status.

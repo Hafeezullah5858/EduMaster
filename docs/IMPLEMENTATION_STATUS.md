@@ -1,5 +1,16 @@
 # EduMaster implementation status — verified source inventory
 
+## Admin upgrade verification — 2026-12-08
+- School Admin web workflows now include admissions intake/review, student/teacher/guardian management, guardian-student linking, class and subject setup, class-teacher assignment, weekly timetable, exam creation and result entry.
+- Admission approval atomically creates the student and a school-scoped primary guardian profile/link. Guardian portal access codes still require the School Admin to issue a separate individual code.
+- Library module now includes school-scoped book catalogue CRUD, inventory counts, book issue/return, due-date and overdue filtering. Issuing, returning and deactivating books use Serializable transactions; a book cannot be deactivated while copies remain on loan. Database checks enforce copy counts, non-negative fines and same-school book/student references.
+- Transport module now includes school-scoped route and vehicle registration, driver details, student pickup assignments, monthly transport charges and soft deactivation. Assignment capacity is checked inside Serializable transactions; database triggers enforce same-school route, vehicle and student references.
+- Fee payments and timetable writes use Serializable transactions to protect balances and scheduling from concurrent writes. Academic write routes and Teacher/Guardian routes require school context; resource IDs are UUID-validated.
+- Prisma schema generator/enums and missing AdmissionApplication inverse relations were corrected. The Library schema and additive migration are included.
+- GitHub Actions verification: Admin regression scripts passed, Next.js web build passed, Prisma Client generation passed, and NestJS API build passed on `edumaster-admin-upgrade`.
+- These are build and static regression results only. No live PostgreSQL migration was applied, no database-backed API integration/E2E suite was run, and no production deployment was performed. Do not treat this branch as a live or production-ready deployment.
+
+
 ## Build 1.57 — database integrity and operational alert foundation
 - Corrected duplicate `School.admissionApplications` declarations and added a regression test for duplicate Prisma model fields.
 - Added the operational alert database model and migration for backup failure, server connection loss, unauthorized login attempts, data sync failure and low storage capacity.
@@ -12,6 +23,9 @@
 - Flutter English/Urdu Teacher, Student and Parent portal entry points with secure token storage and API-connected learning/communication workflows; not yet complete store-ready apps.
 - NestJS API foundation, health endpoint, DTO validation, JWT bearer authentication and Prisma/PostgreSQL integration.
 - School registration/login with password hashing and school membership token claims.
+- School Admin web workflows for admissions, teacher and guardian records, guardian/student relationships, classes, subjects, teacher assignments, timetable, exams, results, library circulation and transport routes/fleet/assignments.
+- School-scoped library book catalogue and loan API with serializable issue/return inventory updates and a migration for `library_books` and `library_loans`.
+- School-scoped transport route, vehicle and student assignment API with capacity enforcement and a migration for `transport_routes`, `transport_vehicles` and `transport_assignments`.
 - School-scoped student list/create/read endpoints.
 - School-scoped attendance list/mark endpoints with duplicate-per-day upsert.
 - School-scoped fee invoice creation/listing and payment recording with transaction, balance check and overpayment prevention.
@@ -41,11 +55,12 @@
 ## Not implemented / not verified — do not represent as production-ready
 - Staff accounts now have a five-failure/15-minute lockout, last-login tracking and audited Super Admin unlock control. Super Admin can issue one-time password reset tokens; the public reset flow hashes passwords, atomically consumes tokens and invalidates old staff JWTs through token-version checks. Authenticator-app TOTP MFA is implemented for staff accounts, with encrypted secrets and one-time recovery codes. Remaining security work: email/phone verification, edge IP/device rate limiting and mobile portal device inventory. Staff sessions now have persistent records, device/browser labels, expiry and individual/all-session revocation. Super Admin can inspect and revoke staff sessions. Portal access-code reissue/revocation now invalidates all prior sessions for that portal account.
 - Full staff/teacher, parent and student identity lifecycle and role-specific dashboards.
-- Admissions, timetable, homework, exams, results/report cards, library, transport, HR/payroll and complete accounting/ledger.
-- Student assignment submission, parent messaging, push notifications, offline synchronization and store-ready Android/iOS packaging.
+- Complete homework administration/grading UI, generated report cards/transcripts and advanced result analytics; the current Academic Admin UI supports exam creation and individual result entry.
+- HR employee records, staff attendance/leave, payroll runs/items and manual payroll payments are now implemented in the School Admin web/API scope; accounting chart-of-accounts, balanced journal entries, trial balance and ledger APIs/UI are also present. These features have static regression coverage and successful API/web build evidence, but still require real PostgreSQL execution and end-to-end finance/payroll verification. Transport management is implemented in School Admin web/API; parent/student transport views and driver/mobile workflows remain outstanding.
+- Text-based student homework submission, teacher review/grading, parent-teacher messaging, role-targeted announcements, database-backed in-app notifications and limited offline queues for Student homework / Teacher attendance are implemented in source. File/attachment submission, learning-material downloads, offline retry/conflict resolution and manual queue recovery remain outstanding. External SMS/WhatsApp/push delivery is intentionally excluded; notifications are in-app only.
 - Online payment gateway integration is intentionally excluded; payments are manually recorded. External payment processor webhooks/refunds/settlement are therefore not part of the agreed scope.
 - PostgreSQL row-level security, external WORM audit log shipping/retention, edge IP/device rate limiting and independent security review. Audit rows are append-only via a PostgreSQL trigger, but database superusers can still bypass that protection.
-- Automated unit/integration/E2E tests, tenant-isolation tests, dependency install, TypeScript build, Prisma generation/migration execution and runtime smoke tests. These were not run in this environment.
+- Automated API unit/integration/E2E coverage, live tenant-isolation tests, PostgreSQL migration execution and runtime smoke tests remain outstanding. The development branch contains 53 Python static regression scripts; Next.js build, Prisma Client generation, NestJS TypeScript build, Flutter analysis/tests and Android/iOS debug builds have passed on recent CI revisions, but the latest complete static-suite run exposed stale/broken assertions and is being repaired. Treat static checks as source checks, not runtime proof.
 - Production deployment, domain/TLS, managed database, backup/restore drills, monitoring, CI/CD, privacy/terms and Android/iOS signing/store release.
 
 
@@ -272,3 +287,105 @@ Supabase/Prisma URL separation and operator setup documentation are included. Li
 
 ## Build 1.61 — Login Security Monitoring
 Authentication event audit and Super Admin monitoring UI/API are now included. No production claim: TypeScript/Next build and Prisma generation require installed dependencies; live Supabase testing, proxy trust/rate-limit configuration, and attack simulation remain open.
+
+
+## Build 1.65 — HR, payroll and double-entry accounting (2026-12-08)
+- Added school-scoped employee records with employee number uniqueness, department/designation, employment type, joining date, active state and base salary.
+- Added monthly payroll runs with one employee line per run, decimal-safe salary totals, draft/finalized lifecycle, manual payment recording, duplicate-payment protection and platform audit events.
+- Added a school chart of accounts, immutable posted journal entries, account ledgers and a trial balance. Journal posting requires balanced non-zero debits and credits; database migration adds same-school relationship triggers, amount checks and deferred transaction-level journal-balance checks. Corrections are made using a reversing journal entry rather than editing posted history.
+- Added School Admin interfaces for employee registration, payroll preparation/finalization/manual cash payment, chart of accounts, journal posting, ledger views and trial balance.
+- Added Super Admin module controls and server-side module enforcement for HR/payroll and accounting, plus static regression checks.
+- GitHub Actions run 48056769372 passed all three jobs (admin regression checks, Next.js build and NestJS build/Prisma Client generation) for commit 102381512fa5e5abaa0c7ba8204eedaa14a7820f. A subsequent SQL-only change added deferred journal-balance constraints; the next CI run is required to verify the exact latest revision.
+- No real PostgreSQL database migration or DB-backed integration test has been run. Do not apply this migration to a live database without a backup and reviewed migration/rollback plan. No payment gateway was added; payroll and accounting cash entries are recorded manually.
+- Remaining Admin work includes full homework administration/grading, generated report cards/transcripts and advanced academic/financial reports, plus real PostgreSQL migration and API E2E validation. Teacher, Student and Parent mobile apps remain subsequent phases.
+
+
+## Build 1.66 — Homework administration and School Reports (2026-12-08)
+- Added School Admin homework creation, class/assigned-teacher validation, due dates, total marks, archive/reactivate controls, submission review and numeric grading with feedback.
+- Student portals no longer show archived assignments or accept submissions for them. Student resubmission clears any previous grade and feedback. Teacher grading can record marks, and marks cannot exceed the assignment maximum.
+- Added student report cards combining exam marks, attendance, assigned/submitted/graded homework and fee invoicing/payment balances. Added class exam result rankings (including students not yet graded) and spreadsheet-safe CSV export.
+- Added Admissions to the Super Admin module catalog and enforced its module policy on admission API routes.
+- HR employee register now supports edit, deactivate/reactivate and payroll payments by cash, bank transfer, cheque or other manual method with optional reference. Payroll finalization and payment recording use atomic conditional updates to prevent duplicate concurrent processing.
+- Accounting SQL includes same-school ownership immutability, balanced journal constraints, and immutable posted entries. No online payment gateway or paid notification provider was added.
+- GitHub Actions run 48059573363 passed admin regressions, Next.js web build, and NestJS API/Prisma Client build for commit fb50655dede2dd51925fd063e1598db89de6729b. Migration-chain and tenant-guard static checks are included in the regression job.
+- Important limitation: migrations have not been applied to a live PostgreSQL database; there has been no DB-backed integration/E2E test or production deployment. These are release blockers, not completed work. Transport student/parent/driver app views and the Teacher, Student and Parent app phases remain subsequent work.
+
+
+## Build 1.67 — School announcements and portal audience feed (2026-12-08)
+- Added School Admin announcement composer with title, message, optional expiry and audience targeting: all portal users, students, teachers, parents, or one class.
+- Added publish/unpublish controls and audit events. Class-targeted notices validate that the class belongs to the same school; class history is protected from accidental class deletion.
+- Added a portal feed endpoint for Teacher, Student and Parent accounts. Class-targeted announcements are visible only to teachers assigned to that class, students enrolled in it, and parents linked to children in it. Expired/unpublished notices are excluded.
+- Super Admin can enable/disable the School Announcements module. The module policy is enforced for both School Admin APIs and portal feed access.
+- This is an in-app feed only. No SMS, WhatsApp, email delivery, paid push provider or external notification service is used. Flutter app screens still need to consume the feed in their respective app phases.
+- GitHub Actions run 48061646380 passed admin regressions, Next.js build, and NestJS API/Prisma Client build for commit 7ed7ec3af7456c29dba3a65799d4cdc582541b93.
+- PostgreSQL migrations remain unexecuted against a real database. Database-backed integration/E2E tests, backup/restore verification and production deployment are still required before onboarding schools.
+
+
+## Build 1.68 — Student App offline learning and transport views (2026-12-08)
+- Student portal data now uses encrypted, account-scoped local caching with a seven-day fallback window. Cached profile, overview, learning, notification and announcement data remain available during network loss; refresh/reopen retries synchronization.
+- Student homework text responses can be securely queued while offline and submitted on the next refresh/reopen after connectivity returns. Account switching clears the previous account's cache and queue; sign-out removes the active session while preserving same-account pending work.
+- Student exam results now show subject/date/percentage; homework shows due date, total marks, awarded marks and teacher feedback; fee invoices show payments and outstanding balance.
+- Added in-app School Announcements to the mobile portal feed. Added Student and Parent transport cards showing assigned route, vehicle, driver contact, pickup point and monthly fee.
+- Teacher mobile homework review now supports numeric grading in addition to feedback.
+- Added Flutter CI (Flutter 3.24.5): dependency resolution, `flutter analyze` and `flutter test`. GitHub Actions run 48063998974 passed all four jobs: Admin Regression, Next.js build, NestJS/Prisma build and Flutter analysis/tests. The mobile test suite reports four passing tests.
+- Remaining app work: Parent app still needs its own timetable, homework and results views; Teacher offline attendance capture/sync and role-specific mobile end-to-end verification remain to be audited. Signed Android/iOS builds, store configuration and live-backend testing are not complete.
+
+
+## Build 1.69 — Parent learning views and Teacher notifications/offline attendance (2026-12-08)
+- Parent portal API now returns each linked child's timetable, active homework, homework submissions/grades/feedback, exam results, attendance, fee payments and transport assignment. Parent UI displays these per child alongside teacher messaging, notifications and announcements. Child data remains scoped through the parent's guardian links and school.
+- Teacher attendance can now be captured using a cached class roster while offline. Records are encrypted locally, deduplicated by student/date and synced on the next refresh/reopen. Pending counts and sync status are visible.
+- Teacher portal now receives in-app notifications when students submit homework. Students and linked parents receive in-app notifications when homework is graded; teachers can read/mark notifications. Notification records can exist without a fee invoice, while fee-linked notifications retain their invoice relation.
+- No SMS, WhatsApp, email delivery or paid push provider was added.
+- GitHub Actions run 48065698028 passed all four jobs: admin regressions, Next.js build, NestJS/Prisma build and Flutter analysis/tests.
+- These are source/CI verified workflows only. Live PostgreSQL migration execution, DB-backed integration/E2E, multi-device offline conflict tests, signed Android/iOS builds and store release configuration remain outstanding.
+
+
+## Build 1.70 — HR/payroll, accounting and homework administration (2026-12-08)
+- School Admin HR & Payroll includes employee registration, payroll draft generation, finalization and manually recorded salary payments. Payroll uses decimal-safe cents calculations, unique employee-per-run constraints, audited finalization/payment events and atomic duplicate-payment protection.
+- Accounting includes school-specific chart of accounts, balanced double-entry journals, account ledgers and trial balance. Posted journals are immutable; database deferred constraints verify non-zero equal debit/credit totals at transaction commit. Corrections require a reversing entry.
+- Homework administration includes class/teacher assignment, due dates, configurable total marks, active/archive lifecycle, submission review and numeric grading with feedback. Teacher portal grading can record marks; student portal excludes archived work; report cards include graded homework results. Database constraints prevent scores exceeding the assignment total.
+- Existing student report-card and class-exam ranking/CSV reporting workflows remain in the School Admin Reports module.
+- New regression coverage was added for HR/payroll, accounting and homework administration. GitHub Actions run 48075875209 confirmed Next.js web build and NestJS/Prisma Client generation/build succeeded; the first admin-regression attempt failed only because the new test expected handler names from an intermediate duplicate UI, which was removed in favour of the existing form-based UI and the test expectation corrected. Run 48075966921 is queued to verify the corrected suite and latest code.
+- No real PostgreSQL migrations have been applied and no DB-backed integration/E2E tests have run. Payroll/accounting records remain manual; no online payment gateway or paid external notification service was added.
+- Admin release blockers remain: run the complete latest CI suite, execute migrations against a disposable PostgreSQL database, add DB-backed integration/E2E coverage, and finish any remaining academic/financial workflow audit before production release.
+
+
+## Build 1.71 — Employee attendance and leave administration (2026-12-08)
+- HR now includes employee daily attendance with Present, Absent, Late, Leave and Half Day statuses, optional check-in/check-out times, one attendance record per employee per date and audit events.
+- Leave management includes Casual, Sick, Annual, Maternity, Paternity, Unpaid and Other request types, date-range validation, overlapping-request prevention, approval/rejection, review notes and audit history.
+- Employee attendance and leave records are school-scoped in the API and database; foreign tenant employee references are rejected by database triggers. Leave review and creation use serializable transactions with conflict handling.
+- School Admin dashboard now loads attendance and leave lists and supports marking attendance and reviewing leave requests.
+- Regression suite added for HR attendance and leave. Full CI for this latest revision is pending; prior revision 48076090582 passed admin regressions, web build, API/Prisma build, Flutter tests and Android debug build. Its iOS debug build was still running at last check.
+- No production PostgreSQL migration was applied; migration runtime and DB-backed integration tests remain release blockers.
+
+
+## Repository audit — 2026-12-08
+
+### Inventory on `edumaster-admin-upgrade`
+- 452 tracked paths in the recursive Git tree at the time of audit.
+- 21 NestJS API module directories.
+- 51 Prisma data models and 33 SQL migration folders.
+- 53 Python static regression scripts, plus the shell runner.
+- Separate Flutter entry points and native build schemes/flavors for Teacher, Student and Parent.
+
+### Current delivery assessment
+- Super Admin: broad control-plane workflows are implemented in API and web source; still needs role-by-role runtime/E2E verification, operational monitoring validation and security review.
+- School Admin: major academic, admission, fee, homework, library, transport, HR/payroll, accounting, announcement and reporting workflows are present in source. Remaining work is integration verification, edge cases, permissions and usability hardening.
+- Teacher / Student / Parent: core role portals and APIs exist, including code-based login, learning, attendance, homework, messaging, announcements and notifications. Remaining work includes attachments/material downloads, profile/settings completeness, offline recovery UX and comprehensive real-device E2E.
+- Backend / database: Prisma schema and migration files are extensive, but the full chain has not been applied to a disposable PostgreSQL database in this workspace. This is a release blocker; never apply unverified migrations to a live database.
+- Delivery / infrastructure: Docker, Caddy, environment templates and backup/restore helpers exist. The repository has no connected production domain, server, database credentials, app-signing credentials or store accounts.
+
+### Repository governance issue
+The GitHub default branch is `main`, while the full source implementation and active CI work are on `edumaster-admin-upgrade`. At audit time, the development branch was 340 commits ahead of `main` and no pull request connected them. The default branch therefore does not yet represent the current source snapshot. Promote the tested branch through a reviewed pull request after all CI gates pass; do not silently deploy from the archive-only default branch.
+
+### Release recommendation
+Do not call this 100% complete or production-ready yet. First achieve a green full CI run; then validate migrations and tenant isolation on disposable PostgreSQL; add API integration/E2E tests; finish offline/file workflows; run security, backup/restore and load checks; and finally prepare signed mobile releases and owner-controlled production configuration.
+
+
+## Build 1.65 — Render deployment preparation (2026-12-08)
+- Added a Render Blueprint for separate free-plan API and web Docker services in Singapore; it reuses the existing Neon PostgreSQL database and does not provision a second database.
+- Configured the API health check at `/api/v1/health`, matching the NestJS global API prefix and health controller.
+- Kept database URLs, web origin, public API URL and MFA encryption key as manual environment values; JWT secret is generated by Render. MFA key must be 64 hexadecimal characters, so it must not be generated as an arbitrary alphanumeric value.
+- Render Blueprint planning is currently blocked by the account response `need_payment_info` for both free web services. No Render services were created and no deployment was applied.
+- Latest CI for the Blueprint fix: API build, web build, Prisma migration job, mobile tests and admin regression job passed; Android and iOS debug build jobs were still running/queued at the last check. Do not mark the latest commit fully green until both finish.
+- Pull request #1 remains open and unmerged. No production database migration or live tenant-isolation E2E test has been performed.

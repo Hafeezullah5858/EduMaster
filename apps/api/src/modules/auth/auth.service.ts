@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
@@ -250,7 +251,7 @@ export class AuthService {
  }
 
  private async recordSecurityEvent(action: string, actorUserId: string | null, metadata: Record<string, unknown>) {
-  await this.prisma.platformAuditLog.create({ data: { actorUserId, action, entityType: 'security_event', metadata } });
+  await this.prisma.platformAuditLog.create({ data: { actorUserId, action, entityType: 'security_event', metadata: metadata as Prisma.InputJsonValue } });
  }
 
  private async sessionLifetimeSeconds() {

@@ -4,6 +4,7 @@ guard = (root / "apps/api/src/modules/auth/auth-rate-limit.guard.ts").read_text(
 module = (root / "apps/api/src/modules/app.module.ts").read_text()
 checks = {
  "auth guard is globally registered": "provide: APP_GUARD, useClass: AuthRateLimitGuard" in module,
+ "public school registration has a bounded threshold": "POST /api/v1/auth/register-school': 5" in guard,
  "staff login has a bounded threshold": "POST /api/v1/auth/login': 10" in guard,
  "portal login has a bounded threshold": "POST /api/v1/auth/portal/login': 12" in guard,
  "password reset is rate limited": "POST /api/v1/auth/reset-password': 5" in guard,

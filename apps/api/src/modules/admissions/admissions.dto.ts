@@ -1,9 +1,9 @@
-import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateAdmissionApplicationDto {
   @IsString() @IsNotEmpty() @MaxLength(100) firstName!: string;
   @IsOptional() @IsString() @MaxLength(100) lastName?: string;
-  @IsOptional() @IsString() @MaxLength(150) dateOfBirth?: string;
+  @IsOptional() @IsDateString({ strict: true }) dateOfBirth?: string;
   @IsString() @IsNotEmpty() @MaxLength(150) guardianName!: string;
   @IsString() @IsNotEmpty() @MaxLength(40) guardianPhone!: string;
   @IsOptional() @IsUUID() requestedClassId?: string;

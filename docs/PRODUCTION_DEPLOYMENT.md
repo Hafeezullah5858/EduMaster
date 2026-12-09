@@ -1,51 +1,83 @@
 # EduMaster production infrastructure runbook
 
-This runbook prepares the infrastructure path; it does **not** certify the current application as production-ready. The Super Admin control plane now includes tenant, billing, module, user-security, MFA, session, audit, reporting, announcement, support and platform-operations workflows. School Admin and mobile ERP workflows and production verification still remain incomplete (see IMPLEMENTATION_STATUS.md).
+This runbook prepares the production database and deployment path. It does **not** mean a live server or production database has been provisioned.
 
-## Target topology
+## Database architecture
 
-- DNS: `APP_DOMAIN` points to the public IPv4 address of the Linux VPS.
-- Edge: Caddy listens on 80/443, obtains and renews HTTPS certificates, and routes `/api/*` to NestJS and other paths to Next.js.
-- Application: Next.js web container and NestJS API container on a private Docker network.
-- Data: PostgreSQL 16 container with a persistent Docker volume; database port is not published publicly.
-- Mobile: Flutter builds use the public HTTPS API base URL. Android signing and Apple signing/store accounts are separate release requirements.
+- PostgreSQL 16 is the supported database.
+- Prisma schema: `apps/api/prisma/schema.prisma`.
+- Ordered migrations: `apps/api/prisma/migrations/`.
+- Production Compose stores PostgreSQL data in the persistent `edumaster_prod_pgdata` volume.
+- PostgreSQL is on the private Compose network only; its port is not published to the public internet.
+- API containers use `DATABASE_URL` for application connections and `DIRECT_URL` for direct migration/administration connections.
+- Do not use the disposable GitHub Actions database for real school data.
+
+## Migration verification already completed
+
+The GitHub Actions run on the upgrade branch completed successfully against a fresh disposable PostgreSQL 16 service:
+1. Prisma schema validation passed.
+2. `prisma migrate deploy` applied the checked-in migration chain from an empty database.
+3. `prisma migrate status` passed.
+4. Prisma Client generation passed.
+
+This is meaningful clean-database verification. Before go-live, repeat the migration procedure on a separate staging database using the exact production PostgreSQL version/settings, review the migration SQL, and test upgrade behavior with representative anonymized data. Never run `prisma migrate dev` against production.
 
 ## Server prerequisites
 
-Use a supported Ubuntu LTS VPS (initial planning baseline: 4 vCPU, 8 GB RAM, 100 GB SSD for a small pilot; capacity must be load-tested before sizing a commercial rollout). Install Docker Engine and the Docker Compose plugin. Configure firewall to allow only SSH from trusted IPs plus TCP 80/443. Do not expose PostgreSQL or the API port directly to the internet.
+Use a supported Ubuntu LTS VPS. The existing planning baseline is 4 vCPU, 8 GB RAM and 100 GB SSD for a small pilot; load-test before commercial sizing. Install Docker Engine and Docker Compose. Firewall: allow SSH only from trusted IPs plus TCP 80/443. Never expose PostgreSQL or the API port directly to the public internet.
 
-## First deployment
+## First production database setup
 
-1. Register a domain and create an `A` record for the chosen host (and `AAAA` only if IPv6 is configured) pointing to the VPS. Wait for DNS propagation.
-2. Copy this repository to the server and create `.env.production` from `.env.production.example`.
-3. Set unique random values for `POSTGRES_PASSWORD` and `JWT_ACCESS_SECRET` (64+ random characters). Store the file with owner-only permissions (`chmod 600 .env.production`). Never commit it or send secrets in chat.
-4. Set `APP_DOMAIN`, `ACME_EMAIL`, `WEB_ORIGIN=https://<domain>` and `NEXT_PUBLIC_API_BASE_URL=https://<domain>/api/v1`.
-5. Ensure the API's Prisma migration history is committed under `apps/api/prisma/migrations`. The current inventory has additive migrations but does not yet contain a verified complete initial baseline for every core table; create and review that baseline against the Prisma schema in a development environment before the first production deployment. Do not use `prisma migrate dev` in production.
-6. Set `MFA_ENCRYPTION_KEY` to a unique 32-byte hexadecimal secret generated with `openssl rand -hex 32`. Back it up securely; losing/changing it without a key-rotation plan makes existing encrypted MFA secrets unreadable.
-7. After the reviewed baseline and all migrations have been deployed, install API dependencies, generate Prisma Client, and run `npm run bootstrap:super-admin` from `apps/api` with `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_NAME` and a strong `SUPER_ADMIN_PASSWORD` (minimum 12 characters) set in the server environment. The script creates the internal platform school and first Super Admin membership without printing the password. Existing passwords are changed only when `SUPER_ADMIN_RESET_PASSWORD=1` is explicitly set.
-8. Build and start: `docker compose --env-file .env.production -f docker-compose.production.yml up -d --build`.
-9. Check `docker compose ... ps` and logs. Verify `https://<domain>/api/v1/health` and the web URL. Confirm Caddy issued a valid certificate.
-10. Before onboarding schools: run database migration review, tenant-isolation tests, role-permission tests, backup/restore drill, vulnerability/dependency scan, load test, privacy/terms review and independent security review.
+1. Provision the VPS/database host under the owner's account.
+2. Copy the repository to the host and create `.env.production` from `.env.production.example`.
+3. Generate unique secrets on the host. Example:
+   - `openssl rand -hex 32` for `POSTGRES_PASSWORD` and `MFA_ENCRYPTION_KEY`.
+   - `openssl rand -base64 48` for `JWT_ACCESS_SECRET`.
+4. URL-encode reserved characters in the PostgreSQL password before placing it in `DATABASE_URL` and `DIRECT_URL`.
+5. Set `APP_DOMAIN`, `ACME_EMAIL`, `WEB_ORIGIN=https://<domain>` and `API_SERVER_URL=http://api:4000` for the web server's same-origin API proxy. For a separately hosted web service, set `API_SERVER_URL` to the API service's HTTPS origin (for example `https://<api-host>`)..
+6. Save the environment file on the host only: `chmod 600 .env.production`. Never commit or send production secrets in chat.
+7. Start PostgreSQL and wait for its health check:
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.production.yml up -d db
+   docker compose --env-file .env.production -f docker-compose.production.yml ps db
+   ```
+8. Apply migrations in the release process. The API container currently runs `prisma migrate deploy` before starting NestJS; keep a single API instance during initial migration. For multi-replica deployment, run migrations as a single release job before scaling API replicas.
+9. Start the full stack:
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.production.yml up -d --build
+   ```
+10. Check container health/logs, `https://<domain>/api/v1/health`, web access and Caddy TLS issuance.
+11. Bootstrap the first Super Admin only after migrations succeed. Run `npm run bootstrap:super-admin` in `apps/api` with `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_NAME` and a strong `SUPER_ADMIN_PASSWORD` set in the server environment. Do not share the password in chat.
 
-## Database operations
+## Backup and restore
 
-- Persistent data is stored in Docker volume `edumaster_prod_pgdata`; container replacement does not remove it.
-- Take encrypted off-server backups daily and retain a tested rotation (e.g. 7 daily, 4 weekly, 6 monthly). The included `scripts/backup-db.sh` creates a SQL gzip dump; schedule it with cron and copy the output to encrypted object storage. A local-only backup is not disaster recovery.
-- Test restore regularly on a separate database/server using `scripts/restore-db.sh`; never test restore over production.
-- Monitor disk usage, database health, backup age and restore success. Define RPO/RTO with the business owner.
+The repository includes:
+- `scripts/backup-postgres.sh`: PostgreSQL custom-format dump, archive-catalog verification, SHA-256 checksum, manifest, restrictive file permissions, lock file, retention, status file and optional encrypted rclone off-site copy.
+- `scripts/restore-postgres.sh`: checksum verification and explicit confirmation before restoring into a separate empty target database.
 
-## Release / rollback
+Run the backup script from a secured host with PostgreSQL client tools installed and `DIRECT_URL` set. Example:
+```bash
+DIRECT_URL='postgresql://...' EDUMASTER_BACKUP_DIR=/var/backups/edumaster scripts/backup-postgres.sh
+```
+Do not put the connection string in shell history; prefer a protected environment file or secret manager. Configure a daily schedule and encrypted off-site storage. Local-only backups are not disaster recovery. Test restore to a separate database at least monthly; never restore over production as a test. Agree recovery point/time objectives (RPO/RTO) before onboarding schools.
 
-Deploy immutable tagged releases, run CI, back up the database, apply reviewed forward migrations, then roll out containers. Keep the previous image tag available. Database rollback is not automatically safe; use backward-compatible migrations and a documented restore plan.
+## Security and operational release gates
 
-## Required owner-controlled access before go-live
+- Verify tenant isolation and role permissions with database-backed tests.
+- Keep database private, enforce TLS for remote database connections, rotate secrets under a documented process.
+- Monitor disk usage, connection saturation, database health, backup age and restore success.
+- Complete dependency/vulnerability scan, load test, privacy/terms review and independent security review.
+- Use backward-compatible forward migrations; a database rollback is not automatically safe.
+- Configure retention and deletion policies for student records and uploaded documents.
 
-- Domain registrar/DNS and VPS/cloud provider account.
-- Production secrets entered directly on the server/secret manager.
-- Transactional email/SMS provider credentials if those channels are enabled.
-- Google Play Console and Apple Developer accounts for store publication.
-- Brand assets, legal business identity, privacy policy, terms, support contacts and data-retention decisions.
+## Owner-controlled access still required
 
-## Important current limitations
+A real production database cannot be created inside GitHub alone. The owner must provision or authorize one of:
+- A VPS account for the existing self-hosted PostgreSQL 16 Compose setup; or
+- A managed PostgreSQL provider account and a database instance.
 
-This is infrastructure scaffolding, not a deployment performed on a real server. No domain, VPS, production database, production secrets, app signing credentials or store accounts are connected in this workspace. The full School Admin/Teacher/Parent/Student feature set is not yet complete, and the current database migration chain still needs a reviewed initial baseline and real PostgreSQL execution. Do not claim a live URL or accept paying tenants until the release gates above pass.
+Also required for full go-live: domain/DNS, production secrets entered directly in the host/provider console, and (for app-store publication) owner-controlled signing accounts.
+
+## Current status
+
+The migration chain has passed clean PostgreSQL 16 CI execution, and the repository includes production Compose, environment templates, and backup/restore scripts. **No live VPS, managed database instance, production credentials, or DNS domain is connected yet.** Therefore the database configuration is prepared in source, but the actual production database is not provisioned or live. Do not onboard real students or schools until staging, restore, tenant-isolation and security checks pass.

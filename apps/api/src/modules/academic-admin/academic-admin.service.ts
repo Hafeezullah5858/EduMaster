@@ -10,7 +10,10 @@ export class AcademicAdminService {
     return this.prisma.subject.findMany({ where: { schoolId }, orderBy: { name: 'asc' } });
   }
   async createSubject(schoolId: string, dto: CreateSubjectDto) {
-    try { return await this.prisma.subject.create({ data: { schoolId, name: dto.name.trim(), code: dto.code.trim().toUpperCase() } }); }
+    const name = dto.name.trim();
+    const code = dto.code.trim().toUpperCase();
+    if (!name || !code) throw new BadRequestException('Subject name and code are required');
+    try { return await this.prisma.subject.create({ data: { schoolId, name, code } }); }
     catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Subject code already exists in this school'); throw e; }
   }
 
@@ -20,8 +23,27 @@ export class AcademicAdminService {
       this.prisma.teacher.findFirst({ where: { id: dto.teacherId, schoolId, isActive: true }, select: { id: true } }),
     ]);
     if (!klass || !teacher) throw new NotFoundException('Class or active teacher was not found in this school');
-    try { return await this.prisma.classTeacher.upsert({ where: { classId_teacherId: { classId: dto.classId, teacherId: dto.teacherId } }, create: { schoolId, classId: dto.classId, teacherId: dto.teacherId, isClassLead: dto.isClassLead ?? false }, update: { isClassLead: dto.isClassLead ?? false } }); }
-    catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Teacher is already assigned'); throw e; }
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // A class can have only one class lead. Clear the previous lead atomically
+        // when this assignment is explicitly promoted.
+        if (dto.isClassLead === true) {
+          await tx.classTeacher.updateMany({
+            where: { schoolId, classId: dto.classId, isClassLead: true },
+            data: { isClassLead: false },
+          });
+        }
+        return tx.classTeacher.upsert({
+          where: { classId_teacherId: { classId: dto.classId, teacherId: dto.teacherId } },
+          create: { schoolId, classId: dto.classId, teacherId: dto.teacherId, isClassLead: dto.isClassLead ?? false },
+          // Omitted isClassLead means "leave unchanged", not "demote".
+          update: dto.isClassLead === undefined ? {} : { isClassLead: dto.isClassLead },
+        });
+      });
+    } catch (e: any) {
+      if (e?.code === 'P2002') throw new ConflictException('Teacher is already assigned');
+      throw e;
+    }
   }
 
   async createTimetable(schoolId: string, dto: CreateTimetableDto) {
@@ -33,9 +55,38 @@ export class AcademicAdminService {
       this.prisma.classTeacher.findFirst({ where: { schoolId, classId: dto.classId, teacherId: dto.teacherId }, select: { id: true } }),
     ]);
     if (!klass || !subject || !teacher || !assignment) throw new NotFoundException('Class, subject, or assigned active teacher is invalid for this school');
-    const overlap = await this.prisma.timetableEntry.findFirst({ where: { schoolId, dayOfWeek: dto.dayOfWeek, OR: [{ classId: dto.classId }, { teacherId: dto.teacherId }], startsAt: { lt: dto.endsAt }, endsAt: { gt: dto.startsAt } }, select: { id: true } });
-    if (overlap) throw new ConflictException('This class or teacher already has a timetable entry during that time');
-    return this.prisma.timetableEntry.create({ data: { schoolId, classId: dto.classId, subjectId: dto.subjectId, teacherId: dto.teacherId, dayOfWeek: dto.dayOfWeek, startsAt: dto.startsAt, endsAt: dto.endsAt, room: dto.room?.trim() || null } });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Run the overlap read and insert at serializable isolation so concurrent
+        // requests cannot both reserve the same class/teacher time slot.
+        const overlap = await tx.timetableEntry.findFirst({
+          where: {
+            schoolId,
+            dayOfWeek: dto.dayOfWeek,
+            OR: [{ classId: dto.classId }, { teacherId: dto.teacherId }],
+            startsAt: { lt: dto.endsAt },
+            endsAt: { gt: dto.startsAt },
+          },
+          select: { id: true },
+        });
+        if (overlap) throw new ConflictException('This class or teacher already has a timetable entry during that time');
+        return tx.timetableEntry.create({
+          data: {
+            schoolId,
+            classId: dto.classId,
+            subjectId: dto.subjectId,
+            teacherId: dto.teacherId,
+            dayOfWeek: dto.dayOfWeek,
+            startsAt: dto.startsAt,
+            endsAt: dto.endsAt,
+            room: dto.room?.trim() || null,
+          },
+        });
+      }, { isolationLevel: 'Serializable' });
+    } catch (error: any) {
+      if (error?.code === 'P2034') throw new ConflictException('Timetable changed concurrently; please retry');
+      throw error;
+    }
   }
 
   async createExam(schoolId: string, dto: CreateExamDto) {

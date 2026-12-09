@@ -1,0 +1,215 @@
+name: EduMaster Admin Upgrade Regression
+
+concurrency:
+  group: edumaster-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - edumaster-admin-upgrade
+  pull_request:
+    branches:
+      - main
+      - edumaster-admin-upgrade
+
+jobs:
+  admin-regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run complete static regression suite
+        run: bash scripts/tests/run-static-suite.sh
+
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build Next.js web portal
+        working-directory: apps/web
+        run: npm run build
+
+  api-build:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://edumaster:ci-only@127.0.0.1:5432/edumaster
+      JWT_ACCESS_SECRET: ci-only-secret-that-is-long-enough-for-static-builds
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install API dependencies
+        working-directory: apps/api
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Generate Prisma client
+        working-directory: apps/api
+        run: npx prisma generate
+      - name: Build NestJS API
+        working-directory: apps/api
+        run: npm run build
+
+
+  postgres-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: edumaster
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: edumaster
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U edumaster -d edumaster"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://edumaster:ci-only@127.0.0.1:5432/edumaster?schema=public
+      DIRECT_URL: postgresql://edumaster:ci-only@127.0.0.1:5432/edumaster?schema=public
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install API dependencies
+        working-directory: apps/api
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Validate Prisma schema
+        working-directory: apps/api
+        run: npx prisma validate
+      - name: Apply all migrations to disposable PostgreSQL
+        working-directory: apps/api
+        run: npx prisma migrate deploy
+      - name: Execute cross-tenant isolation regression checks
+        working-directory: apps/api
+        run: psql "${DIRECT_URL%%\?*}" -v ON_ERROR_STOP=1 -f ../../scripts/tests/tenant-guard-integration.sql
+      - name: Verify migration state and generate Prisma Client
+        working-directory: apps/api
+        run: |
+          npx prisma migrate status
+          npx prisma generate
+
+  mobile-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+      - name: Resolve mobile dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+      - name: Analyze Flutter apps
+        working-directory: apps/mobile
+        run: flutter analyze
+      - name: Run Flutter tests
+        working-directory: apps/mobile
+        run: flutter test
+
+  android-debug-builds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Java 17 for Android Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+      - name: Resolve mobile dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+      - name: Build Teacher debug APK
+        working-directory: apps/mobile
+        run: |
+          flutter build apk --debug --flavor teacher -t lib/main_teacher.dart
+          cp build/app/outputs/flutter-apk/app-teacher-debug.apk /tmp/edumaster-teacher-debug.apk
+      - name: Build Student debug APK
+        working-directory: apps/mobile
+        run: |
+          flutter build apk --debug --flavor student -t lib/main_student.dart
+          cp build/app/outputs/flutter-apk/app-student-debug.apk /tmp/edumaster-student-debug.apk
+      - name: Build Parent debug APK
+        working-directory: apps/mobile
+        run: |
+          flutter build apk --debug --flavor parent -t lib/main_parent.dart
+          cp build/app/outputs/flutter-apk/app-parent-debug.apk /tmp/edumaster-parent-debug.apk
+      - name: Upload Android debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: edumaster-android-debug-apks
+          path: /tmp/edumaster-*-debug.apk
+          if-no-files-found: error
+
+  ios-debug-builds:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+      - name: Resolve mobile dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+      - name: Build Teacher iOS app without signing
+        working-directory: apps/mobile
+        run: |
+          flutter build ios --no-codesign --debug --flavor teacher -t lib/main_teacher.dart
+          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app /tmp/edumaster-teacher-ios-debug.zip
+      - name: Build Student iOS app without signing
+        working-directory: apps/mobile
+        run: |
+          flutter build ios --no-codesign --debug --flavor student -t lib/main_student.dart
+          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app /tmp/edumaster-student-ios-debug.zip
+      - name: Build Parent iOS app without signing
+        working-directory: apps/mobile
+        run: |
+          flutter build ios --no-codesign --debug --flavor parent -t lib/main_parent.dart
+          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app /tmp/edumaster-parent-ios-debug.zip
+      - name: Upload unsigned iOS app bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: edumaster-ios-debug-apps
+          path: /tmp/edumaster-*-ios-debug.zip
+          if-no-files-found: error
+
+  docker-builds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+      - name: Build production API container
+        run: docker build -f apps/api/Dockerfile -t edumaster-api:ci apps/api
+      - name: Build production web container
+        run: docker build -f apps/web/Dockerfile -t edumaster-web:ci apps/web

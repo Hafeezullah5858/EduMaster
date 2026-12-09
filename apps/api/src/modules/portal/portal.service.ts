@@ -68,6 +68,7 @@ export class PortalService {
       select: {
         id: true, admissionNo: true, firstName: true, lastName: true, classId: true,
         schoolClass: { select: { name: true } },
+        transportAssignment: { select: { isActive: true, pickupPoint: true, monthlyFee: true, startDate: true, endDate: true, vehicle: { select: { vehicleNo: true, registrationNo: true, driverName: true, driverPhone: true, route: { select: { name: true, description: true } } } } } },
         attendance: { orderBy: { attendanceDate: 'desc' }, take: 20, select: { attendanceDate: true, status: true } },
         invoices: { orderBy: { dueDate: 'desc' }, take: 20, select: { id: true, invoiceNo: true, amount: true, dueDate: true, status: true, payments: { select: { amount: true, paidAt: true, method: true } } } },
       },
@@ -84,7 +85,7 @@ export class PortalService {
       select: {
         id: true, guardianCode: true, fullName: true,
         students: { where: { student: { schoolId } }, select: { relationship: true, isPrimary: true, student: {
-          select: { id: true, admissionNo: true, firstName: true, lastName: true, schoolClass: { select: { name: true, teacherAssignments: { where: { schoolId }, select: { teacher: { select: { id: true, firstName: true, lastName: true } } } } } }, attendance: { orderBy: { attendanceDate: 'desc' }, take: 10, select: { attendanceDate: true, status: true } }, invoices: { orderBy: { dueDate: 'desc' }, take: 10, select: { id: true, invoiceNo: true, amount: true, dueDate: true, status: true, payments: { select: { amount: true, paidAt: true } } } } },
+          select: { id: true, admissionNo: true, firstName: true, lastName: true, schoolClass: { select: { name: true, teacherAssignments: { where: { schoolId }, select: { teacher: { select: { id: true, firstName: true, lastName: true } } } }, timetableEntries: { where: { schoolId }, orderBy: [{ dayOfWeek: 'asc' }, { startsAt: 'asc' }], take: 30, select: { dayOfWeek: true, startsAt: true, endsAt: true, room: true, subject: { select: { name: true, code: true } }, teacher: { select: { firstName: true, lastName: true } } } }, homeworks: { where: { schoolId, isActive: true }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, title: true, instructions: true, dueDate: true, totalMarks: true, teacher: { select: { firstName: true, lastName: true } } } }, exams: { where: { schoolId }, orderBy: { examDate: 'desc' }, take: 30, select: { id: true, title: true, examDate: true, totalMarks: true, subject: { select: { name: true, code: true } } } } } }, transportAssignment: { select: { isActive: true, pickupPoint: true, monthlyFee: true, startDate: true, endDate: true, vehicle: { select: { vehicleNo: true, registrationNo: true, driverName: true, driverPhone: true, route: { select: { name: true, description: true } } } } } }, homeworkSubmissions: { where: { schoolId }, orderBy: { submittedAt: 'desc' }, take: 30, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, obtainedMarks: true, gradedAt: true, homework: { select: { id: true, title: true, totalMarks: true, dueDate: true } } } }, examResults: { where: { schoolId }, orderBy: { exam: { examDate: 'desc' } }, take: 50, select: { obtainedMarks: true, remarks: true, exam: { select: { title: true, examDate: true, totalMarks: true, subject: { select: { name: true, code: true } } } } } }, attendance: { orderBy: { attendanceDate: 'desc' }, take: 10, select: { attendanceDate: true, status: true } }, invoices: { orderBy: { dueDate: 'desc' }, take: 10, select: { id: true, invoiceNo: true, amount: true, dueDate: true, status: true, payments: { select: { amount: true, paidAt: true } } } } },
         } } },
       },
     });
@@ -95,12 +96,12 @@ export class PortalService {
   async studentLearning(accountId: string, schoolId: string) {
     const account = await this.prisma.portalAccount.findFirst({ where: { id: accountId, schoolId, role: 'STUDENT', isActive: true, revokedAt: null }, select: { studentId: true } });
     if (!account?.studentId) throw new NotFoundException('Student profile is not linked');
-    const student = await this.prisma.student.findFirst({ where: { id: account.studentId, schoolId, isActive: true }, select: { classId: true } });
+    const student = await this.prisma.student.findFirst({ where: { id: account.studentId, schoolId, isActive: true }, select: { id: true, classId: true } });
     if (!student) throw new NotFoundException('Active student profile not found');
     if (!student.classId) return { timetable: [], homework: [], exams: [], results: [] };
     const [timetable, homework, exams, results] = await Promise.all([
       this.prisma.timetableEntry.findMany({ where: { schoolId, classId: student.classId }, orderBy: [{ dayOfWeek: 'asc' }, { startsAt: 'asc' }], select: { dayOfWeek: true, startsAt: true, endsAt: true, room: true, subject: { select: { name: true, code: true } }, teacher: { select: { firstName: true, lastName: true } } } }),
-      this.prisma.homework.findMany({ where: { schoolId, classId: student.classId }, orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, title: true, instructions: true, dueDate: true, createdAt: true, teacher: { select: { firstName: true, lastName: true } }, submissions: { where: { studentId: student.id }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true } } } }),
+      this.prisma.homework.findMany({ where: { schoolId, classId: student.classId, isActive: true }, orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, title: true, instructions: true, dueDate: true, totalMarks: true, createdAt: true, teacher: { select: { firstName: true, lastName: true } }, submissions: { where: { studentId: student.id }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, obtainedMarks: true, gradedAt: true } } } }),
       this.prisma.exam.findMany({ where: { schoolId, classId: student.classId }, orderBy: { examDate: 'asc' }, select: { id: true, title: true, examDate: true, totalMarks: true, subject: { select: { name: true, code: true } } } }),
       this.prisma.examResult.findMany({ where: { schoolId, studentId: student.id }, orderBy: { exam: { examDate: 'desc' } }, select: { obtainedMarks: true, remarks: true, exam: { select: { title: true, examDate: true, totalMarks: true, subject: { select: { name: true } } } } } }),
     ]);
@@ -115,7 +116,7 @@ export class PortalService {
     const [classes, timetable, homework] = await Promise.all([
       this.prisma.classTeacher.findMany({ where: { schoolId, teacherId: teacher.id }, select: { isClassLead: true, schoolClass: { select: { id: true, name: true, gradeLevel: true, _count: { select: { students: true } } } } } }),
       this.prisma.timetableEntry.findMany({ where: { schoolId, teacherId: teacher.id }, orderBy: [{ dayOfWeek: 'asc' }, { startsAt: 'asc' }], select: { dayOfWeek: true, startsAt: true, endsAt: true, room: true, subject: { select: { name: true } }, schoolClass: { select: { id: true, name: true } } } }),
-      this.prisma.homework.findMany({ where: { schoolId, teacherId: teacher.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, title: true, dueDate: true, schoolClass: { select: { name: true } } } }),
+      this.prisma.homework.findMany({ where: { schoolId, teacherId: teacher.id, isActive: true }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, title: true, dueDate: true, totalMarks: true, schoolClass: { select: { name: true } } } }),
     ]);
     return { classes, timetable, homework };
   }
@@ -131,35 +132,46 @@ export class PortalService {
   async submitHomework(accountId: string, schoolId: string, homeworkId: string, responseText: string) {
     const account = await this.prisma.portalAccount.findFirst({ where: { id: accountId, schoolId, role: 'STUDENT', isActive: true, revokedAt: null }, select: { studentId: true } });
     if (!account?.studentId) throw new NotFoundException('Student profile is not linked');
-    const student = await this.prisma.student.findFirst({ where: { id: account.studentId, schoolId, isActive: true }, select: { id: true, classId: true } });
+    const student = await this.prisma.student.findFirst({ where: { id: account.studentId, schoolId, isActive: true }, select: { id: true, classId: true, firstName: true, lastName: true, admissionNo: true } });
     if (!student?.classId) throw new NotFoundException('Active student profile with a class was not found');
-    const homework = await this.prisma.homework.findFirst({ where: { id: homeworkId, schoolId, classId: student.classId }, select: { id: true, dueDate: true } });
+    const homework = await this.prisma.homework.findFirst({ where: { id: homeworkId, schoolId, classId: student.classId, isActive: true }, select: { id: true, title: true, teacherId: true, dueDate: true } });
     if (!homework) throw new NotFoundException('Homework was not found for this student class');
     if (homework.dueDate && homework.dueDate.getTime() < Date.now()) throw new BadRequestException('Homework submission deadline has passed');
     const content = responseText.trim();
     if (!content) throw new BadRequestException('Submission response cannot be empty');
-    return this.prisma.homeworkSubmission.upsert({
+    const submission = await this.prisma.homeworkSubmission.upsert({
       where: { homeworkId_studentId: { homeworkId, studentId: student.id } },
       create: { schoolId, homeworkId, studentId: student.id, responseText: content },
-      update: { schoolId, responseText: content, submittedAt: new Date(), teacherFeedback: null, gradedAt: null },
+      update: { schoolId, responseText: content, submittedAt: new Date(), teacherFeedback: null, obtainedMarks: null, gradedAt: null },
       select: { id: true, homeworkId: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true },
     });
+    const teacherAccount = await this.prisma.portalAccount.findFirst({ where: { schoolId, role: 'TEACHER', teacherId: homework.teacherId, isActive: true, revokedAt: null }, select: { id: true } });
+    if (teacherAccount) await this.prisma.inAppNotification.create({ data: { schoolId, recipientAccountId: teacherAccount.id, invoiceId: null, eventKey: 'homework_submission:' + submission.id + ':' + submission.submittedAt.getTime(), type: 'homework_submission', title: 'New homework submission', message: student.firstName + ' ' + (student.lastName ?? '') + ' (' + student.admissionNo + ') submitted ' + homework.title } });
+    return submission;
   }
 
   async homeworkSubmissions(accountId: string, schoolId: string, homeworkId: string) {
     const teacher = await this.requireAssignedTeacher(accountId, schoolId);
     const homework = await this.prisma.homework.findFirst({ where: { id: homeworkId, schoolId, teacherId: teacher.id }, select: { id: true, classId: true, title: true } });
     if (!homework) throw new NotFoundException('Homework not found for this teacher');
-    return this.prisma.homeworkSubmission.findMany({ where: { schoolId, homeworkId }, orderBy: { submittedAt: 'desc' }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, gradedAt: true, student: { select: { id: true, admissionNo: true, firstName: true, lastName: true } } } });
+    return this.prisma.homeworkSubmission.findMany({ where: { schoolId, homeworkId }, orderBy: { submittedAt: 'desc' }, select: { id: true, responseText: true, submittedAt: true, teacherFeedback: true, obtainedMarks: true, gradedAt: true, student: { select: { id: true, admissionNo: true, firstName: true, lastName: true } } } });
   }
 
-  async homeworkFeedback(accountId: string, schoolId: string, submissionId: string, feedback: string) {
+  async homeworkFeedback(accountId: string, schoolId: string, submissionId: string, feedback: string, obtainedMarks?: number) {
     const teacher = await this.requireAssignedTeacher(accountId, schoolId);
     const content = feedback.trim();
     if (!content) throw new BadRequestException('Teacher feedback cannot be empty');
-    const submission = await this.prisma.homeworkSubmission.findFirst({ where: { id: submissionId, schoolId, homework: { teacherId: teacher.id } }, select: { id: true } });
+    const submission = await this.prisma.homeworkSubmission.findFirst({ where: { id: submissionId, schoolId, homework: { teacherId: teacher.id } }, select: { id: true, studentId: true, homework: { select: { title: true, totalMarks: true } } } });
     if (!submission) throw new NotFoundException('Submission not found for this teacher');
-    return this.prisma.homeworkSubmission.update({ where: { id: submission.id }, data: { teacherFeedback: content, gradedAt: new Date() }, select: { id: true, teacherFeedback: true, gradedAt: true } });
+    if (obtainedMarks !== undefined && obtainedMarks > Number(submission.homework.totalMarks)) throw new BadRequestException('Obtained marks cannot exceed homework total marks');
+    const gradedAt = new Date();
+    const updated = await this.prisma.homeworkSubmission.update({ where: { id: submission.id }, data: { teacherFeedback: content, obtainedMarks, gradedAt }, select: { id: true, obtainedMarks: true, teacherFeedback: true, gradedAt: true } });
+    const studentAccount = await this.prisma.portalAccount.findFirst({ where: { schoolId, role: 'STUDENT', studentId: submission.studentId, isActive: true, revokedAt: null }, select: { id: true } });
+    const links = await this.prisma.studentGuardian.findMany({ where: { studentId: submission.studentId }, select: { guardianId: true } });
+    const parentAccounts = links.length ? await this.prisma.portalAccount.findMany({ where: { schoolId, role: 'PARENT', guardianId: { in: links.map(x => x.guardianId) }, isActive: true, revokedAt: null }, select: { id: true } }) : [];
+    const recipients = [...(studentAccount ? [studentAccount.id] : []), ...parentAccounts.map(x => x.id)];
+    if (recipients.length) await this.prisma.inAppNotification.createMany({ data: recipients.map(recipientAccountId => ({ schoolId, recipientAccountId, invoiceId: null, eventKey: 'homework_graded:' + submission.id + ':' + gradedAt.getTime(), type: 'homework_graded', title: 'Homework graded', message: submission.homework.title + ' has been graded. ' + (obtainedMarks === undefined ? '' : 'Score: ' + obtainedMarks + ' / ' + submission.homework.totalMarks.toString()) })) });
+    return updated;
   }
 
   async sendParentTeacherMessage(accountId: string, schoolId: string, role: string, dto: { studentId: string; counterpartId: string; content: string }) {

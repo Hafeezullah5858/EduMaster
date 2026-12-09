@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateClassDto } from './classes.dto';
 
@@ -16,6 +16,7 @@ export class ClassesService {
 
   async create(schoolId: string, dto: CreateClassDto) {
     const name = dto.name.trim();
+    if (!name) throw new BadRequestException('Class name is required');
     const duplicate = await this.prisma.schoolClass.findFirst({ where: { schoolId, name } });
     if (duplicate) throw new ConflictException('A class with this name already exists in this school');
     try {

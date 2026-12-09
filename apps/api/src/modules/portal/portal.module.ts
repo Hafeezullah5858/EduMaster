@@ -4,6 +4,7 @@ import { PortalAuthGuard } from '../auth/portal-auth.guard';
 import { PortalController } from './portal.controller';
 import { PortalService } from './portal.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SchoolAnnouncementsModule } from '../school-announcements/school-announcements.module';
 
-@Module({ imports: [AuthModule], controllers: [PortalController], providers: [PortalService, PortalAuthGuard, PrismaService] })
+@Module({ imports: [AuthModule, SchoolAnnouncementsModule], controllers: [PortalController], providers: [PortalService, PortalAuthGuard, PrismaService] })
 export class PortalModule {}

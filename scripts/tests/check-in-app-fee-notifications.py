@@ -17,7 +17,7 @@ checks = {
     "notifications only target linked student and guardian accounts": "studentId: invoice.studentId" in fees and "guardianId: { in: guardianIds }" in fees,
     "portal can list notifications and unread count": "async notifications(" in portal and "unreadCount" in portal,
     "portal can mark one or all notifications read": "async markNotificationRead(" in portal and "async markAllNotificationsRead(" in portal,
-    "student and parent routes are role restricted": "Student or parent portal access required" in portal_controller,
+    "student and parent routes are role restricted": "Student, parent or teacher portal access required" in portal_controller,
     "mobile dashboard displays in-app notifications": "_notificationsContent()" in mobile and "_markAllNotificationsRead" in mobile,
     "SMS and push queue endpoints are removed": "reminders/queue" not in fee_controller and "queueReminders" not in fees,
     "migration drops old outbox and creates in-app table": 'DROP TABLE IF EXISTS "fee_notifications"' in migration and 'CREATE TABLE "in_app_notifications"' in migration,

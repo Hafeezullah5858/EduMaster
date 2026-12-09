@@ -1,9 +1,9 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { Request } from 'express';
 
 export interface AuthRequest extends Request {
-  ip?: string;
   user?: { sub: string; schoolId: string; role: string; portal?: boolean; tokenVersion?: number; sid?: string };
 }
 
@@ -14,11 +14,19 @@ export class JwtAuthGuard implements CanActivate {
   private moduleKeyForPath(rawPath: string): string | null {
     const path = rawPath.split('?')[0].replace(/^\/api\/v[0-9]+\//, '').replace(/^\//, '');
     if (path.startsWith('students')) return 'students';
+    if (path.startsWith('admissions')) return 'admissions';
     if (path.startsWith('teachers')) return 'teachers';
     if (path.startsWith('guardians')) return 'parents';
     if (path.startsWith('attendance')) return 'attendance';
     if (path.startsWith('classes')) return 'classes';
     if (path.startsWith('fees')) return 'fees';
+    if (path.startsWith('library')) return 'library';
+    if (path.startsWith('transport')) return 'transport';
+    if (path.startsWith('school-announcements')) return 'announcements';
+    if (path.startsWith('school-reports')) return 'reports';
+    if (path.startsWith('homework-admin')) return 'homework';
+    if (path.startsWith('hr-payroll')) return 'hr_payroll';
+    if (path.startsWith('accounting')) return 'accounting';
     if (path.startsWith('academic-admin/subjects') || path.startsWith('academic-admin/teacher-assignments')) return 'classes';
     if (path.startsWith('academic-admin/timetable')) return 'timetable';
     if (path.startsWith('academic-admin/exams') || path.startsWith('academic-admin/results')) return 'exams';

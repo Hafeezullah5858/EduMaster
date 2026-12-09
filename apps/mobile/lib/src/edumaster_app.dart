@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
@@ -26,44 +28,184 @@ class _EduMasterAppState extends State<EduMasterApp> {
   );
 }
 
+class PortalApiException implements Exception {
+  const PortalApiException(this.statusCode, this.message);
+  final int statusCode;
+  final String message;
+  @override String toString() => message;
+}
+
 class PortalApi {
+  static bool isNetworkError(Object error) => error is SocketException || error is TimeoutException || error is http.ClientException || (error is PortalApiException && error.statusCode >= 500);
+
+  Future<String> _cacheKey(String path) async {
+    final owner = await _storage.read(key: 'portalCacheOwner') ?? 'default';
+    final encodedPath = base64Url.encode(utf8.encode(path)).replaceAll('=', '');
+    return 'portal_cache_${owner}_${encodedPath}';
+  }
+
   Future<Map<String, dynamic>> login({required String school, required String role, required String identifier, required String code}) async {
     final response = await http.post(Uri.parse('$_apiBase/auth/portal/login'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'schoolSlug': school.trim(), 'role': role, 'identifier': identifier.trim(), 'accessCode': code.trim().toUpperCase()})).timeout(const Duration(seconds: 20));
     final body = _decode(response);
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_message(body, 'Login failed. Check your school ID and access code.'));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Login failed. Check your school ID and access code.'));
+    final owner = base64Url.encode(utf8.encode('${school.trim().toLowerCase()}|${role.toUpperCase()}|${identifier.trim().toLowerCase()}')).replaceAll('=', '');
+    final previousOwner = await _storage.read(key: 'portalCacheOwner');
+    if (previousOwner != owner) await _storage.deleteAll();
+    await _storage.write(key: 'portalCacheOwner', value: owner);
     await _storage.write(key: 'accessToken', value: body['accessToken'] as String?);
     await _storage.write(key: 'portalRole', value: role);
     await _storage.write(key: 'displayName', value: body['displayName'] as String? ?? '');
     return body;
   }
+
   Future<Map<String, dynamic>> get(String path) async {
     final token = await _storage.read(key: 'accessToken');
-    if (token == null || token.isEmpty) throw Exception('Please sign in again.');
-    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
+    if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
+    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
     final body = _decode(response);
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_message(body, 'Unable to load your information.'));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Unable to load your information.'));
     return body;
   }
+
   Future<List<dynamic>> getList(String path) async {
     final token = await _storage.read(key: 'accessToken');
-    if (token == null || token.isEmpty) throw Exception('Please sign in again.');
-    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
+    if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
+    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
     final value = jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = value is Map<String, dynamic> ? value : <String, dynamic>{};
-      throw Exception(_message(body, 'Unable to load messages.'));
+      throw PortalApiException(response.statusCode, _message(body, 'Unable to load information.'));
     }
     if (value is List) return value;
     throw Exception('Unexpected response from the server.');
   }
+
+  Future<Map<String, dynamic>> getCached(String path) async {
+    try {
+      final data = await get(path);
+      final savedAt = DateTime.now().toUtc().toIso8601String();
+      await _storage.write(key: await _cacheKey(path), value: jsonEncode({'data': data, 'savedAt': savedAt}));
+      return {...data, '_offlineCache': false, '_cacheUpdatedAt': savedAt};
+    } catch (error) {
+      if (!isNetworkError(error)) rethrow;
+      final raw = await _storage.read(key: await _cacheKey(path));
+      if (raw == null) rethrow;
+      try {
+        final cached = jsonDecode(raw) as Map<String, dynamic>;
+        final savedAt = DateTime.tryParse(cached['savedAt']?.toString() ?? '');
+        if (savedAt == null || DateTime.now().toUtc().difference(savedAt.toUtc()) > const Duration(days: 7)) throw error;
+        final data = Map<String, dynamic>.from(cached['data'] as Map);
+        return {...data, '_offlineCache': true, '_cacheUpdatedAt': savedAt.toIso8601String()};
+      } catch (_) { throw error; }
+    }
+  }
+
+  Future<Map<String, dynamic>> getListCached(String path) async {
+    try {
+      final data = await getList(path);
+      final savedAt = DateTime.now().toUtc().toIso8601String();
+      await _storage.write(key: await _cacheKey(path), value: jsonEncode({'data': data, 'savedAt': savedAt}));
+      return {'items': data, '_offlineCache': false, '_cacheUpdatedAt': savedAt};
+    } catch (error) {
+      if (!isNetworkError(error)) rethrow;
+      final raw = await _storage.read(key: await _cacheKey(path));
+      if (raw == null) rethrow;
+      try {
+        final cached = jsonDecode(raw) as Map<String, dynamic>;
+        final savedAt = DateTime.tryParse(cached['savedAt']?.toString() ?? '');
+        if (savedAt == null || DateTime.now().toUtc().difference(savedAt.toUtc()) > const Duration(days: 7)) throw error;
+        final items = cached['data'] as List;
+        return {'items': items, '_offlineCache': true, '_cacheUpdatedAt': savedAt.toIso8601String()};
+      } catch (_) { throw error; }
+    }
+  }
+
+  Future<void> queuePendingHomework(String homeworkId, String responseText) async {
+    final raw = await _storage.read(key: 'pendingHomeworkQueue');
+    List<dynamic> queue = <dynamic>[];
+    if (raw != null) { try { queue = jsonDecode(raw) as List; } catch (_) { queue = <dynamic>[]; } }
+    queue.removeWhere((item) => item is Map && item['homeworkId'] == homeworkId);
+    queue.add({'homeworkId': homeworkId, 'responseText': responseText, 'queuedAt': DateTime.now().toUtc().toIso8601String()});
+    await _storage.write(key: 'pendingHomeworkQueue', value: jsonEncode(queue));
+  }
+
+  Future<int> pendingHomeworkCount() async {
+    final raw = await _storage.read(key: 'pendingHomeworkQueue');
+    if (raw == null) return 0;
+    try { return (jsonDecode(raw) as List).length; } catch (_) { return 0; }
+  }
+
+  Future<int> syncPendingHomework() async {
+    final raw = await _storage.read(key: 'pendingHomeworkQueue');
+    if (raw == null) return 0;
+    List<Map<String, dynamic>> queue;
+    try { queue = (jsonDecode(raw) as List).map((item) => Map<String, dynamic>.from(item as Map)).toList(); }
+    catch (_) { await _storage.delete(key: 'pendingHomeworkQueue'); return 0; }
+    final remaining = <Map<String, dynamic>>[];
+    var synced = 0;
+    for (var index = 0; index < queue.length; index++) {
+      final item = queue[index];
+      try {
+        await post('/portal/student/homework/${Uri.encodeComponent(item['homeworkId'].toString())}/submit', {'responseText': item['responseText']});
+        synced++;
+      } catch (error) {
+        remaining.add(item);
+        if (isNetworkError(error)) {
+          remaining.addAll(queue.skip(index + 1));
+          break;
+        }
+      }
+    }
+    await _storage.write(key: 'pendingHomeworkQueue', value: jsonEncode(remaining));
+    return synced;
+  }
+
+  Future<void> queuePendingAttendance(Map<String, dynamic> payload) async {
+    final raw = await _storage.read(key: 'pendingAttendanceQueue');
+    List<dynamic> queue = <dynamic>[];
+    if (raw != null) { try { queue = jsonDecode(raw) as List; } catch (_) { queue = <dynamic>[]; } }
+    queue.removeWhere((item) => item is Map && item['studentId'] == payload['studentId'] && item['attendanceDate'] == payload['attendanceDate']);
+    queue.add({...payload, 'queuedAt': DateTime.now().toUtc().toIso8601String()});
+    await _storage.write(key: 'pendingAttendanceQueue', value: jsonEncode(queue));
+  }
+
+  Future<int> pendingAttendanceCount() async {
+    final raw = await _storage.read(key: 'pendingAttendanceQueue');
+    if (raw == null) return 0;
+    try { return (jsonDecode(raw) as List).length; } catch (_) { return 0; }
+  }
+
+  Future<int> syncPendingAttendance() async {
+    final raw = await _storage.read(key: 'pendingAttendanceQueue');
+    if (raw == null) return 0;
+    List<Map<String, dynamic>> queue;
+    try { queue = (jsonDecode(raw) as List).map((item) => Map<String, dynamic>.from(item as Map)).toList(); }
+    catch (_) { await _storage.delete(key: 'pendingAttendanceQueue'); return 0; }
+    final remaining = <Map<String, dynamic>>[];
+    var synced = 0;
+    for (var index = 0; index < queue.length; index++) {
+      final item = queue[index];
+      try {
+        await post('/portal/teacher/attendance', {'studentId': item['studentId'], 'attendanceDate': item['attendanceDate'], 'status': item['status']});
+        synced++;
+      } catch (error) {
+        remaining.add(item);
+        if (isNetworkError(error)) { remaining.addAll(queue.skip(index + 1)); break; }
+      }
+    }
+    await _storage.write(key: 'pendingAttendanceQueue', value: jsonEncode(remaining));
+    return synced;
+  }
+
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> payload) async {
     final token = await _storage.read(key: 'accessToken');
-    if (token == null || token.isEmpty) throw Exception('Please sign in again.');
-    final response = await http.post(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode(payload)).timeout(const Duration(seconds: 20));
+    if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
+    final response = await http.post(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode(payload)).timeout(const Duration(seconds: 8));
     final body = _decode(response);
-    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_message(body, 'Unable to save your information.'));
+    if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Unable to save your information.'));
     return body;
   }
+
   Future<void> logout() async { await _storage.delete(key: 'accessToken'); await _storage.delete(key: 'portalRole'); await _storage.delete(key: 'displayName'); }
 }
 Map<String, dynamic> _decode(http.Response response) {
@@ -120,7 +262,7 @@ class PortalHome extends StatefulWidget {
   @override State<PortalHome> createState() => _PortalHomeState();
 }
 class _PortalHomeState extends State<PortalHome> {
-  bool _loading = true; bool _localUrdu = false; String? _error; Map<String, dynamic> _profile = {}; Map<String, dynamic> _data = {}; List<dynamic> _notifications = []; int _unreadNotifications = 0;
+  bool _loading = true; bool _localUrdu = false; bool _offline = false; String? _error; String? _syncMessage; Map<String, dynamic> _profile = {}; Map<String, dynamic> _data = {}; List<dynamic> _notifications = []; List<dynamic> _announcements = []; int _unreadNotifications = 0; int _pendingHomeworkCount = 0; int _pendingAttendanceCount = 0;
   bool get ur => _localUrdu; String tr(String en, String urdu) => ur ? urdu : en;
   String get _endpoint => widget.role == 'TEACHER' ? '/portal/teacher/workspace' : widget.role == 'PARENT' ? '/portal/parent/children' : '/portal/student/overview';
   String get _title => widget.role == 'TEACHER' ? tr('Teacher workspace', 'استاد کا پورٹل') : widget.role == 'PARENT' ? tr('Parent dashboard', 'والدین کا پورٹل') : tr('Student dashboard', 'طالب علم کا پورٹل');
@@ -129,27 +271,81 @@ class _PortalHomeState extends State<PortalHome> {
     setState(() { _loading = true; _error = null; });
     try {
       final api = PortalApi();
-      final profile = await api.get('/portal/me');
-      final data = await api.get(_endpoint);
-      Map<String, dynamic> extra = {};
-      if (widget.role == 'STUDENT') extra = await api.get('/portal/student/learning');
-      if (widget.role == 'TEACHER') extra = await api.get('/portal/teacher/profile');
-      Map<String, dynamic> notificationData = {};
-      if (widget.role == 'STUDENT' || widget.role == 'PARENT') notificationData = await api.get('/portal/notifications');
-      if (!mounted) return; setState(() { _profile = profile; _data = {...data, if (widget.role == 'STUDENT' && extra.isNotEmpty) 'learning': extra, if (widget.role == 'TEACHER' && extra.isNotEmpty) 'teacherProfile': extra}; _notifications = (notificationData['items'] as List?) ?? []; _unreadNotifications = (notificationData['unreadCount'] as num?)?.toInt() ?? 0; _loading = false; });
+      final syncedHomework = widget.role == 'STUDENT' ? await api.syncPendingHomework() : 0;
+      final syncedAttendance = widget.role == 'TEACHER' ? await api.syncPendingAttendance() : 0;
+      final profileFuture = api.getCached('/portal/me');
+      final dataFuture = api.getCached(_endpoint);
+      final extraFuture = widget.role == 'STUDENT'
+          ? api.getCached('/portal/student/learning')
+          : widget.role == 'TEACHER'
+              ? api.getCached('/portal/teacher/profile')
+              : Future<Map<String, dynamic>>.value({});
+      final notificationsFuture = widget.role == 'STUDENT' || widget.role == 'PARENT' || widget.role == 'TEACHER'
+          ? api.getCached('/portal/notifications')
+          : Future<Map<String, dynamic>>.value({});
+      final announcementsFuture = api.getListCached('/portal/announcements').catchError((_) => <String, dynamic>{'items': <dynamic>[], '_offlineCache': false});
+      final results = await Future.wait<dynamic>([profileFuture, dataFuture, extraFuture, notificationsFuture, announcementsFuture]);
+      final profile = results[0] as Map<String, dynamic>;
+      final data = results[1] as Map<String, dynamic>;
+      final extra = results[2] as Map<String, dynamic>;
+      final notificationData = results[3] as Map<String, dynamic>;
+      final announcementData = results[4] as Map<String, dynamic>;
+      final offline = profile['_offlineCache'] == true || data['_offlineCache'] == true || extra['_offlineCache'] == true || notificationData['_offlineCache'] == true || announcementData['_offlineCache'] == true;
+      final pending = await api.pendingHomeworkCount();
+      final pendingAttendance = await api.pendingAttendanceCount();
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _data = {...data, if (widget.role == 'STUDENT' && extra.isNotEmpty) 'learning': extra, if (widget.role == 'TEACHER' && extra.isNotEmpty) 'teacherProfile': extra};
+        _notifications = (notificationData['items'] as List?) ?? [];
+        _announcements = (announcementData['items'] as List?) ?? [];
+        _unreadNotifications = (notificationData['unreadCount'] as num?)?.toInt() ?? 0;
+        _offline = offline;
+        _pendingHomeworkCount = pending;
+        _pendingAttendanceCount = pendingAttendance;
+        final syncMessages = <String>[];
+        if (syncedHomework > 0) syncMessages.add(tr('$syncedHomework pending homework submission(s) synced.', '$syncedHomework زیرِ التوا ہوم ورک جمع ہو گیا۔'));
+        if (syncedAttendance > 0) syncMessages.add(tr('$syncedAttendance attendance record(s) synced.', '$syncedAttendance حاضری کے ریکارڈ محفوظ ہو گئے۔'));
+        _syncMessage = syncMessages.isEmpty ? null : syncMessages.join(' ');
+        _loading = false;
+      });
     } catch (e) { if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; }); }
   }
   Future<void> _logout() async { await PortalApi().logout(); if (!mounted) return; Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => LoginScreen(forcedRole: widget.role, urdu: ur, onLanguage: widget.onLanguage)), (_) => false); }
   @override Widget build(BuildContext context) => Directionality(textDirection: ur ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
-    appBar: AppBar(title: Text(_title), actions: [IconButton(tooltip: tr('Refresh', 'تازہ کریں'), onPressed: _load, icon: const Icon(Icons.refresh)), PopupMenuButton<String>(onSelected: (v) { if (v == 'logout') _logout(); if (v == 'language') setState(() => _localUrdu = !_localUrdu); }, itemBuilder: (_) => [PopupMenuItem(value: 'language', child: Text(tr('اردو / English', 'English / اردو'))), PopupMenuItem(value: 'logout', child: Text(tr('Sign out', 'لاگ آؤٹ')))])]),
+    appBar: AppBar(title: Text(_title), actions: [IconButton(tooltip: tr('Refresh and sync pending work', 'تازہ کریں اور زیرِ التوا کام جمع کریں'), onPressed: _load, icon: Icon((_pendingHomeworkCount > 0 || _pendingAttendanceCount > 0) ? Icons.cloud_sync_outlined : Icons.refresh)), PopupMenuButton<String>(onSelected: (v) { if (v == 'logout') _logout(); if (v == 'language') setState(() => _localUrdu = !_localUrdu); }, itemBuilder: (_) => [PopupMenuItem(value: 'language', child: Text(tr('اردو / English', 'English / اردو'))), PopupMenuItem(value: 'logout', child: Text(tr('Sign out', 'لاگ آؤٹ')))])]),
     body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorView(message: _error!, retry: _load) : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
       _WelcomeCard(name: (_profile['displayName'] ?? tr('Welcome', 'خوش آمدید')).toString(), role: widget.role), const SizedBox(height: 16),
+      if (_offline) _Notice(text: tr('Offline mode: showing your securely cached data. Reconnect and tap refresh to sync.', 'آف لائن موڈ: محفوظ شدہ معلومات دکھائی جا رہی ہیں۔ انٹرنیٹ بحال ہونے پر ریفریش کریں۔')),
+      if (_pendingHomeworkCount > 0) _Notice(text: tr('$_pendingHomeworkCount homework submission(s) are waiting to sync.', '$_pendingHomeworkCount ہوم ورک جواب انٹرنیٹ ملنے پر جمع ہوں گے۔')),
+      if (_pendingAttendanceCount > 0) _Notice(text: tr('$_pendingAttendanceCount attendance record(s) are waiting to sync.', '$_pendingAttendanceCount حاضری کے ریکارڈ انٹرنیٹ ملنے پر محفوظ ہوں گے۔')),
+      if (_syncMessage != null) _Notice(text: _syncMessage!),
+      if (_announcements.isNotEmpty) _announcementsContent(),
       if (widget.role == 'STUDENT' || widget.role == 'PARENT') _notificationsContent(),
       if (widget.role == 'STUDENT') _studentContent(),
       if (widget.role == 'TEACHER') _teacherContent(),
       if (widget.role == 'PARENT') _parentContent(),
       const SizedBox(height: 24), Center(child: Text('EduMaster · ${tr('School & College Management', 'اسکول اور کالج مینجمنٹ')}', style: const TextStyle(color: Colors.black45))),
     ]))));
+  Widget _announcementsContent() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _SectionTitle(tr('School announcements', 'اسکول کے اعلانات')),
+    ..._announcements.take(10).map((entry) {
+      final item = Map<String, dynamic>.from(entry as Map);
+      final className = (item['schoolClass'] as Map?)?['name']?.toString();
+      final body = item['body']?.toString() ?? '';
+      final audience = item['audience']?.toString() ?? '';
+      final audienceLabel = className == null ? audience : '$className · $audience';
+      final publishedAt = item['publishedAt']?.toString() ?? '';
+      return Card(child: ListTile(
+        leading: const Icon(Icons.campaign_outlined, color: _blue),
+        title: Text(item['title']?.toString() ?? tr('Announcement', 'اعلان'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text('$body\n$audienceLabel\n$publishedAt'),
+        isThreeLine: true,
+      ));
+    }),
+    const SizedBox(height: 10),
+  ]);
+
   Widget _notificationsContent() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Row(children: [Expanded(child: _SectionTitle(tr('Notifications', 'اطلاعات'))), if (_unreadNotifications > 0) TextButton(onPressed: _markAllNotificationsRead, child: Text(tr('Mark all read', 'سب کو پڑھا ہوا کریں')))]),
     Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
@@ -169,29 +365,54 @@ class _PortalHomeState extends State<PortalHome> {
     catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')))); }
   }
 
+  Widget _transportCard(Map<String, dynamic> assignment) {
+    final vehicle = Map<String, dynamic>.from(assignment['vehicle'] as Map? ?? {});
+    final route = Map<String, dynamic>.from(vehicle['route'] as Map? ?? {});
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [const Icon(Icons.directions_bus_outlined, color: _blue), const SizedBox(width: 8), Text(tr('My school transport', 'میری اسکول ٹرانسپورٹ'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))]),
+          const SizedBox(height: 8),
+          Text('${tr('Route', 'روٹ')}: ${route['name'] ?? '—'}'),
+          Text('${tr('Vehicle', 'گاڑی')}: ${vehicle['vehicleNo'] ?? '—'} · ${vehicle['registrationNo'] ?? ''}'),
+          Text('${tr('Pickup point', 'پک اپ پوائنٹ')}: ${assignment['pickupPoint'] ?? '—'}'),
+          Text('${tr('Driver', 'ڈرائیور')}: ${vehicle['driverName'] ?? '—'} · ${vehicle['driverPhone'] ?? ''}'),
+          Text('${tr('Monthly fee', 'ماہانہ فیس')}: PKR ${assignment['monthlyFee'] ?? '0'}'),
+          Text('${tr('Start date', 'آغاز')}: ${assignment['startDate'] ?? '—'}'),
+        ]),
+      ),
+    );
+  }
+
   Widget _studentContent() {
     final learning = (_data['learning'] as Map<String, dynamic>?) ?? {};
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _SectionTitle(tr('My academic profile', 'میرا تعلیمی پروفائل')),
       _InfoCard(items: {'Admission number': _data['admissionNo'], 'Name': '${_data['firstName'] ?? ''} ${_data['lastName'] ?? ''}', 'Class': (_data['schoolClass'] as Map?)?['name']}),
+      if (_data['transportAssignment'] is Map && (_data['transportAssignment'] as Map)['isActive'] == true) _transportCard(Map<String, dynamic>.from(_data['transportAssignment'] as Map)),
       _SectionTitle(tr('Timetable', 'ٹائم ٹیبل')), _JsonList(items: learning['timetable'], empty: tr('No timetable published yet.', 'ابھی ٹائم ٹیبل موجود نہیں۔'), title: (m) => '${m['subject']?['name'] ?? 'Class'} · ${m['startsAt'] ?? ''}', subtitle: (m) => '${m['teacher']?['firstName'] ?? ''} ${m['teacher']?['lastName'] ?? ''}  ${m['room'] ?? ''}'),
       _SectionTitle(tr('Homework', 'ہوم ورک')),
       if ((learning['homework'] as List? ?? []).isEmpty) Text(tr('No homework assigned.', 'کوئی ہوم ورک نہیں دیا گیا۔')),
       for (final item in (learning['homework'] as List? ?? [])) _homeworkCard(Map<String, dynamic>.from(item as Map)),
-      _SectionTitle(tr('Exam results', 'امتحانی نتائج')), _JsonList(items: learning['results'], empty: tr('No results published yet.', 'ابھی نتائج جاری نہیں ہوئے۔'), title: (m) => '${m['exam']?['title'] ?? 'Exam'} · ${m['obtainedMarks'] ?? ''}/${m['exam']?['totalMarks'] ?? ''}', subtitle: (m) => '${m['remarks'] ?? ''}'),
+      _SectionTitle(tr('Exam results', 'امتحانی نتائج')), _JsonList(items: learning['results'], empty: tr('No results published yet.', 'ابھی نتائج جاری نہیں ہوئے۔'), title: (m) => '${m['exam']?['title'] ?? 'Exam'} · ${m['exam']?['subject']?['name'] ?? ''} · ${m['obtainedMarks'] ?? ''}/${m['exam']?['totalMarks'] ?? ''}', subtitle: (m) { final total = double.tryParse(m['exam']?['totalMarks']?.toString() ?? ''); final obtained = double.tryParse(m['obtainedMarks']?.toString() ?? ''); final percent = total != null && total > 0 && obtained != null ? ' · ${(obtained / total * 100).toStringAsFixed(1)}%' : ''; return '${m['exam']?['examDate'] ?? ''}${percent} · ${m['remarks'] ?? ''}'; }),
       _SectionTitle(tr('Recent attendance', 'حالیہ حاضری')), _JsonList(items: _data['attendance'], empty: tr('No attendance records.', 'حاضری کا ریکارڈ موجود نہیں۔'), title: (m) => '${m['status'] ?? ''}', subtitle: (m) => '${m['attendanceDate'] ?? ''}'),
-      _SectionTitle(tr('Fee invoices', 'فیس بل')), _JsonList(items: _data['invoices'], empty: tr('No fee invoices.', 'فیس بل موجود نہیں۔'), title: (m) => '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''}', subtitle: (m) => '${m['status'] ?? ''} · ${m['dueDate'] ?? ''}'),
+      _SectionTitle(tr('Fee invoices', 'فیس بل')), _JsonList(items: _data['invoices'], empty: tr('No fee invoices.', 'فیس بل موجود نہیں۔'), title: (m) => '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''}', subtitle: (m) { final payments = m['payments'] as List? ?? []; final paid = payments.fold<double>(0, (sum, item) => sum + (double.tryParse((item as Map)['amount']?.toString() ?? '0') ?? 0)); final amount = double.tryParse(m['amount']?.toString() ?? '0') ?? 0; return '${m['status'] ?? ''} · ${m['dueDate'] ?? ''} · ${tr('Paid', 'ادا شدہ')}: PKR ${paid.toStringAsFixed(2)} · ${tr('Balance', 'بقایا')}: PKR ${(amount - paid).clamp(0, double.infinity).toStringAsFixed(2)}'; }),
     ]);
   }
   Widget _homeworkCard(Map<String, dynamic> homework) {
     final submissions = homework['submissions'] as List? ?? [];
     final submitted = submissions.isNotEmpty ? Map<String, dynamic>.from(submissions.first as Map) : null;
     final feedback = submitted?['teacherFeedback'];
+    final obtained = submitted?['obtainedMarks'];
+    final totalMarks = homework['totalMarks']?.toString() ?? '100';
+    final score = obtained == null ? tr('Not graded yet', 'ابھی نمبر نہیں ملے') : '${tr('Score', 'نمبر')}: $obtained / $totalMarks';
+    final due = homework['dueDate'] == null ? tr('No deadline', 'آخری تاریخ مقرر نہیں') : '${tr('Due', 'آخری تاریخ')}: ${homework['dueDate']}';
     return Card(child: ListTile(
       title: Text(homework['title']?.toString() ?? tr('Homework', 'ہوم ورک')),
-      subtitle: Text('${homework['instructions'] ?? ''}\n${submitted == null ? tr('Not submitted yet', 'ابھی جمع نہیں کرایا') : tr('Submitted', 'جمع ہو چکا')}${feedback == null ? '' : '\n${tr('Teacher feedback', 'استاد کا تبصرہ')}: $feedback'}'),
+      subtitle: Text('${homework['instructions'] ?? ''}\n$due · $totalMarks ${tr('marks', 'نمبر')}\n${submitted == null ? tr('Not submitted yet', 'ابھی جمع نہیں کرایا') : tr('Submitted', 'جمع ہو چکا')} · $score${feedback == null ? '' : '\n${tr('Teacher feedback', 'استاد کا تبصرہ')}: $feedback'}'),
       isThreeLine: true,
-      trailing: IconButton(tooltip: tr('Submit answer', 'جواب جمع کریں'), icon: const Icon(Icons.upload_file), onPressed: () => _submitHomework(homework)),
+      trailing: IconButton(tooltip: tr('Submit or update answer', 'جواب جمع یا تبدیل کریں'), icon: const Icon(Icons.upload_file), onPressed: () => _submitHomework(homework)),
     ));
   }
 
@@ -204,9 +425,22 @@ class _PortalHomeState extends State<PortalHome> {
     ));
     if (!mounted) { response.dispose(); return; }
     if (saved != true || response.text.trim().isEmpty) { response.dispose(); return; }
-    try { await PortalApi().post('/portal/student/homework/${homework['id']}/submit', {'responseText': response.text.trim()}); await _load(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Homework submitted.', 'ہوم ورک جمع ہو گیا۔')))); }
-    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')))); }
-    finally { response.dispose(); }
+    try {
+      await PortalApi().post('/portal/student/homework/${homework['id']}/submit', {'responseText': response.text.trim()});
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Homework submitted.', 'ہوم ورک جمع ہو گیا۔'))));
+    } catch (e) {
+      if (PortalApi.isNetworkError(e)) {
+        await PortalApi().queuePendingHomework(homework['id'].toString(), response.text.trim());
+        final count = await PortalApi().pendingHomeworkCount();
+        if (mounted) {
+          setState(() => _pendingHomeworkCount = count);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Saved offline. It will submit automatically when internet returns.', 'آف لائن محفوظ ہو گیا۔ انٹرنیٹ بحال ہونے پر خود جمع ہو جائے گا۔'))));
+        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+    } finally { response.dispose(); }
   }
 
   Widget _teacherContent() {
@@ -238,41 +472,84 @@ class _PortalHomeState extends State<PortalHome> {
 
   Future<void> _reviewHomework(Map<String, dynamic> homework) async {
     try {
-      final result = await PortalApi().get('/portal/teacher/homework/${homework['id']}/submissions');
-      final submissions = result is List ? result : <dynamic>[];
+      final submissions = await PortalApi().getList('/portal/teacher/homework/${homework['id']}/submissions');
       if (!mounted) return;
-      await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Submissions · ${homework['title']}', 'جوابات · ${homework['title']}')),
-        content: SizedBox(width: 520, child: submissions.isEmpty
-          ? Text(tr('No student submissions yet.', 'ابھی کسی طالب علم نے جواب جمع نہیں کرایا۔'))
-          : ListView(shrinkWrap: true, children: submissions.map((entry) {
-              final item = Map<String, dynamic>.from(entry as Map);
-              final student = Map<String, dynamic>.from(item['student'] as Map? ?? {});
-              return Card(child: ListTile(
-                title: Text('${student['firstName'] ?? ''} ${student['lastName'] ?? ''} · ${student['admissionNo'] ?? ''}'),
-                subtitle: Text('${item['responseText'] ?? ''}${item['teacherFeedback'] == null ? '' : '\n${tr('Feedback', 'تبصرہ')}: ${item['teacherFeedback']}'}'),
-                isThreeLine: true,
-                trailing: IconButton(icon: const Icon(Icons.feedback_outlined), tooltip: tr('Give feedback', 'تبصرہ دیں'), onPressed: () async {
-                  final feedback = TextEditingController(text: item['teacherFeedback']?.toString() ?? '');
-                  final save = await showDialog<bool>(context: dialogContext, builder: (ctx) => AlertDialog(
-                    title: Text(tr('Teacher feedback', 'استاد کا تبصرہ')),
-                    content: TextField(controller: feedback, maxLines: 4, maxLength: 4000, decoration: InputDecoration(hintText: tr('Write feedback for this student', 'طالب علم کے لیے تبصرہ لکھیں'))),
-                    actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'منسوخ'))), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save', 'محفوظ کریں')))],
-                  ));
-                  if (save == true && feedback.text.trim().isNotEmpty) {
-                    try {
-                      await PortalApi().post('/portal/teacher/homework/feedback', {'submissionId': item['id'], 'feedback': feedback.text.trim()});
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Feedback saved.', 'تبصرہ محفوظ ہو گیا۔'))));
-                      if (dialogContext.mounted) Navigator.pop(dialogContext);
-                      if (mounted) _reviewHomework(homework);
-                    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')))); }
-                  }
-                  feedback.dispose();
-                }),
-              ));
-            }).toList()),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Close', 'بند کریں')))],
-      ));
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Submissions · ${homework['title']}', 'جوابات · ${homework['title']}')),
+          content: SizedBox(
+            width: 520,
+            child: submissions.isEmpty
+                ? Text(tr('No student submissions yet.', 'ابھی کسی طالب علم نے جواب جمع نہیں کرایا۔'))
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: submissions.length,
+                    itemBuilder: (context, index) {
+                      final item = Map<String, dynamic>.from(submissions[index] as Map);
+                      final student = Map<String, dynamic>.from(item['student'] as Map? ?? {});
+                      return Card(
+                        child: ListTile(
+                          title: Text('${student['firstName'] ?? ''} ${student['lastName'] ?? ''} · ${student['admissionNo'] ?? ''}'),
+                          subtitle: Text('${item['responseText'] ?? ''}${item['obtainedMarks'] == null ? '' : '\n${tr('Marks', 'نمبر')}: ${item['obtainedMarks']} / ${homework['totalMarks'] ?? 100}'}${item['teacherFeedback'] == null ? '' : '\n${tr('Feedback', 'تبصرہ')}: ${item['teacherFeedback']}'}'),
+                          isThreeLine: true,
+                          trailing: IconButton(
+                            icon: const Icon(Icons.feedback_outlined),
+                            tooltip: tr('Grade submission', 'جواب کو نمبر دیں'),
+                            onPressed: () async {
+                              final feedback = TextEditingController(text: item['teacherFeedback']?.toString() ?? '');
+                              final marks = TextEditingController(text: item['obtainedMarks']?.toString() ?? '');
+                              try {
+                                final save = await showDialog<bool>(
+                                  context: dialogContext,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text(tr('Grade & feedback', 'نمبر اور تبصرہ')),
+                                    content: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextField(controller: marks, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: '${tr('Obtained marks', 'حاصل کردہ نمبر')} / ${homework['totalMarks'] ?? 100}')),
+                                        TextField(controller: feedback, maxLines: 4, maxLength: 4000, decoration: InputDecoration(hintText: tr('Write feedback for this student', 'طالب علم کے لیے تبصرہ لکھیں'))),
+                                      ],
+                                    ),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'منسوخ'))),
+                                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save', 'محفوظ کریں'))),
+                                    ],
+                                  ),
+                                );
+                                if (save == true && feedback.text.trim().isNotEmpty) {
+                                  final score = marks.text.trim().isEmpty ? null : double.tryParse(marks.text.trim());
+                                  if (marks.text.trim().isNotEmpty && (score == null || score < 0 || score > (double.tryParse(homework['totalMarks']?.toString() ?? '100') ?? 100))) {
+                                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Enter a valid score within the total marks.', 'کل نمبروں کے اندر درست نمبر درج کریں۔'))));
+                                  } else {
+                                    await PortalApi().post('/portal/teacher/homework/feedback', {
+                                      'submissionId': item['id'],
+                                      'feedback': feedback.text.trim(),
+                                      if (score != null) 'obtainedMarks': score,
+                                    });
+                                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Grade saved.', 'نمبر محفوظ ہو گئے۔'))));
+                                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                                    if (mounted) await _reviewHomework(homework);
+                                  }
+                                } else if (save == true && mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Enter feedback before saving.', 'محفوظ کرنے سے پہلے تبصرہ درج کریں۔'))));
+                                }
+                              } catch (e) {
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                              } finally {
+                                feedback.dispose();
+                                marks.dispose();
+                              }
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Close', 'بند کریں')))],
+        ),
+      );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
     }
@@ -318,20 +595,39 @@ class _PortalHomeState extends State<PortalHome> {
     if (classes.isEmpty) return;
     final cls = Map<String, dynamic>.from((classes.first as Map)['schoolClass'] as Map);
     try {
-      final roster = await PortalApi().get('/portal/teacher/classes/${cls['id']}/students');
+      final roster = await PortalApi().getCached('/portal/teacher/classes/${cls['id']}/students');
       final students = (roster['students'] as List?) ?? [];
       if (students.isEmpty || !mounted) return;
-      String studentId = (students.first as Map)['id'].toString(); String status = 'PRESENT';
-      final payload = await showDialog<Map<String, String>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
-        title: Text(tr('Mark attendance · ${cls['name']}', 'حاضری · ${cls['name']}')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          DropdownButtonFormField<String>(value: studentId, decoration: InputDecoration(labelText: tr('Student', 'طالب علم')), items: students.map((e) { final m = Map<String, dynamic>.from(e as Map); return DropdownMenuItem(value: m['id'].toString(), child: Text('${m['admissionNo']} · ${m['firstName']} ${m['lastName']}')); }).toList(), onChanged: (v) => setDialog(() => studentId = v ?? studentId)),
-          DropdownButtonFormField<String>(value: status, decoration: InputDecoration(labelText: tr('Status', 'حاضری')), items: ['PRESENT','ABSENT','LATE','LEAVE'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setDialog(() => status = v ?? status)),
-        ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel','منسوخ'))), FilledButton(onPressed: () => Navigator.pop(ctx, {'studentId': studentId, 'status': status}), child: Text(tr('Save','محفوظ کریں')))])));
+      String studentId = (students.first as Map)['id'].toString();
+      String status = 'PRESENT';
+      final payload = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+          title: Text(tr('Mark attendance · ${cls['name']}', 'حاضری · ${cls['name']}')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(value: studentId, decoration: InputDecoration(labelText: tr('Student', 'طالب علم')), items: students.map((e) { final m = Map<String, dynamic>.from(e as Map); return DropdownMenuItem(value: m['id'].toString(), child: Text('${m['admissionNo']} · ${m['firstName']} ${m['lastName']}')); }).toList(), onChanged: (v) => setDialog(() => studentId = v ?? studentId)),
+            DropdownButtonFormField<String>(value: status, decoration: InputDecoration(labelText: tr('Status', 'حاضری')), items: ['PRESENT','ABSENT','LATE','LEAVE'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setDialog(() => status = v ?? status)),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel','منسوخ'))), FilledButton(onPressed: () => Navigator.pop(ctx, {'studentId': studentId, 'status': status}), child: Text(tr('Save','محفوظ کریں')))],
+        )),
+      );
       if (payload == null) return;
-      await PortalApi().post('/portal/teacher/attendance', {...payload, 'attendanceDate': DateTime.now().toIso8601String().substring(0,10)});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Attendance saved.','حاضری محفوظ ہو گئی۔'))));
-    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ','')))); }
+      final attendance = {...payload, 'attendanceDate': DateTime.now().toIso8601String().substring(0,10)};
+      try {
+        await PortalApi().post('/portal/teacher/attendance', attendance);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Attendance saved.', 'حاضری محفوظ ہو گئی۔'))));
+      } catch (error) {
+        if (!PortalApi.isNetworkError(error)) rethrow;
+        await PortalApi().queuePendingAttendance(attendance);
+        final count = await PortalApi().pendingAttendanceCount();
+        if (mounted) {
+          setState(() => _pendingAttendanceCount = count);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Attendance saved offline. It will sync on refresh after internet returns.', 'حاضری آف لائن محفوظ ہو گئی۔ انٹرنیٹ بحال ہونے پر ریفریش سے سنک ہو جائے گی۔'))));
+        }
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ',''))));
+    }
   }
 
   Future<void> _enterResults() async {
@@ -366,13 +662,74 @@ class _PortalHomeState extends State<PortalHome> {
       ...students.map((link) { final student = (link['student'] as Map<String, dynamic>?) ?? {}; return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('${student['firstName'] ?? ''} ${student['lastName'] ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)), Text('${student['admissionNo'] ?? ''} · ${(student['schoolClass'] as Map?)?['name'] ?? 'Class not assigned'}'), Text('${link['relationship'] ?? ''} ${link['isPrimary'] == true ? '· Primary guardian' : ''}', style: const TextStyle(color: Colors.black54)),
         const Divider(),
+        if (student['transportAssignment'] is Map && (student['transportAssignment'] as Map)['isActive'] == true) _transportCard(Map<String, dynamic>.from(student['transportAssignment'] as Map)),
         if (student['id'] != null && ((student['schoolClass'] as Map?)?['teacherAssignments'] as List? ?? []).isNotEmpty)
           ...(((student['schoolClass'] as Map)['teacherAssignments'] as List).map((assignment) { final teacher = Map<String, dynamic>.from((assignment as Map)['teacher'] as Map); return Padding(padding: const EdgeInsets.only(bottom: 6), child: OutlinedButton.icon(onPressed: () => _openMessageThread(studentId: student['id'].toString(), counterpartId: teacher['id'].toString(), title: '${teacher['firstName'] ?? ''} ${teacher['lastName'] ?? ''}'), icon: const Icon(Icons.chat_bubble_outline), label: Text('${tr('Message teacher', 'استاد کو پیغام')}: ${teacher['firstName'] ?? ''} ${teacher['lastName'] ?? ''}'))); })),
+        ..._parentTimetable(student),
+        ..._parentHomework(student),
+        ..._parentResults(student),
         Text(tr('Attendance', 'حاضری'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['attendance'], (m) => '${m['attendanceDate'] ?? ''} · ${m['status'] ?? ''}'),
-        const SizedBox(height: 8), Text(tr('Fee invoices', 'فیس بل'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['invoices'], (m) => '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''} · ${m['status'] ?? ''}'),
+        const SizedBox(height: 8), Text(tr('Fee invoices', 'فیس بل'), style: const TextStyle(fontWeight: FontWeight.w600)), ..._simpleItems(student['invoices'], (m) {
+          final payments = m['payments'] as List? ?? [];
+          final paid = payments.fold<double>(0, (sum, item) => sum + (double.tryParse((item as Map)['amount']?.toString() ?? '0') ?? 0));
+          final amount = double.tryParse(m['amount']?.toString() ?? '0') ?? 0;
+          final balance = (amount - paid).clamp(0, double.infinity).toStringAsFixed(2);
+          return '${m['invoiceNo'] ?? ''} · PKR ${m['amount'] ?? ''} · ${m['status'] ?? ''} · ${tr('Paid', 'ادا شدہ')}: ${paid.toStringAsFixed(2)} · ${tr('Balance', 'بقایا')}: $balance';
+        }),
       ]))); }),
     ]);
   }
+  List<Widget> _parentTimetable(Map<String, dynamic> student) {
+    final schoolClass = student['schoolClass'] as Map?;
+    final entries = schoolClass?['timetableEntries'] as List? ?? [];
+    return [
+      const SizedBox(height: 8),
+      Text(tr('Timetable', 'ٹائم ٹیبل'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      ..._simpleItems(entries, (m) => '${m['dayOfWeek'] ?? ''} · ${m['subject']?['name'] ?? ''} · ${m['startsAt'] ?? ''}-${m['endsAt'] ?? ''} · ${m['teacher']?['firstName'] ?? ''} ${m['teacher']?['lastName'] ?? ''}'),
+    ];
+  }
+
+  List<Widget> _parentHomework(Map<String, dynamic> student) {
+    final schoolClass = student['schoolClass'] as Map?;
+    final assignments = schoolClass?['homeworks'] as List? ?? [];
+    final submissions = student['homeworkSubmissions'] as List? ?? [];
+    final byHomework = <String, Map<String, dynamic>>{};
+    for (final raw in submissions) {
+      final item = Map<String, dynamic>.from(raw as Map);
+      final homework = Map<String, dynamic>.from(item['homework'] as Map? ?? {});
+      if (homework['id'] != null) byHomework[homework['id'].toString()] = item;
+    }
+    return [
+      const SizedBox(height: 8),
+      Text(tr('Homework', 'ہوم ورک'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      if (assignments.isEmpty) Text(tr('No homework assigned.', 'کوئی ہوم ورک نہیں دیا گیا۔')),
+      ...assignments.map((raw) {
+        final homework = Map<String, dynamic>.from(raw as Map);
+        final submission = byHomework[homework['id']?.toString()];
+        final marks = submission?['obtainedMarks'] == null ? tr('Not graded', 'نمبر نہیں ملے') : '${submission?['obtainedMarks']} / ${homework['totalMarks']}';
+        final status = submission == null ? tr('Not submitted', 'جمع نہیں ہوا') : tr('Submitted', 'جمع ہو گیا');
+        final title = homework['title']?.toString() ?? '';
+        final dueDate = homework['dueDate']?.toString() ?? '';
+        final feedback = submission?['teacherFeedback']?.toString() ?? '';
+        final feedbackPart = feedback.isEmpty ? '' : ' · $feedback';
+        final detail = '• $title · $status · $marks · $dueDate$feedbackPart';
+        return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(detail, style: const TextStyle(fontSize: 13)));
+      }),
+    ];
+  }
+
+  List<Widget> _parentResults(Map<String, dynamic> student) {
+    final results = student['examResults'] as List? ?? [];
+    return [
+      const SizedBox(height: 8),
+      Text(tr('Exam results', 'امتحانی نتائج'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      ..._simpleItems(results, (m) {
+        final exam = m['exam'] as Map? ?? {};
+        return '${exam['title'] ?? ''} · ${exam['subject']?['name'] ?? ''} · ${m['obtainedMarks'] ?? ''}/${exam['totalMarks'] ?? ''} · ${exam['examDate'] ?? ''}';
+      }),
+    ];
+  }
+
   List<Widget> _simpleItems(dynamic items, String Function(Map<String, dynamic>) text) { if (items is! List || items.isEmpty) return [const Text('—', style: TextStyle(color: Colors.black45))]; return items.take(5).map((e) => Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(text(Map<String, dynamic>.from(e as Map)), style: const TextStyle(fontSize: 13)))).toList(); }
 }
 
