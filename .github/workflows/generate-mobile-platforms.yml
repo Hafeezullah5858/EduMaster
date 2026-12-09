@@ -1,4 +1,4 @@
-name: Generate Flutter Native Platforms
+name: Generate Android Native Platform
 
 on:
   push:
@@ -9,7 +9,6 @@ on:
       - 'apps/mobile/pubspec.yaml'
       - 'scripts/mobile/configure_native_names.py'
       - 'scripts/mobile/configure_android_flavors.py'
-      - 'scripts/mobile/configure_ios_flavors.rb'
       - '.github/workflows/generate-mobile-platforms.yml'
 
 permissions:
@@ -30,25 +29,21 @@ jobs:
         with:
           flutter-version: '3.24.5'
           channel: stable
-      - name: Generate Android and iOS project scaffolding
+      - name: Generate Android project scaffolding
         working-directory: apps/mobile
         run: |
-          if [ ! -d android ] || [ ! -d ios ]; then
-            flutter create --platforms=android,ios --org com.edumaster --project-name edumaster --no-pub .
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.edumaster --project-name edumaster --no-pub .
           fi
       - name: Set app display names
         run: python3 scripts/mobile/configure_native_names.py
       - name: Configure Android role flavors
         run: python3 scripts/mobile/configure_android_flavors.py
-      - name: Configure iOS role schemes and bundle IDs
-        run: |
-          gem install xcodeproj --no-document
-          ruby scripts/mobile/configure_ios_flavors.rb
-      - name: Commit generated native projects
+      - name: Commit generated Android project
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/mobile/android apps/mobile/ios
+          git add apps/mobile/android
           if ! git diff --cached --quiet; then
             git commit -m "chore(mobile): generate Android and iOS platform projects [skip ci]"
             git fetch origin edumaster-admin-upgrade
