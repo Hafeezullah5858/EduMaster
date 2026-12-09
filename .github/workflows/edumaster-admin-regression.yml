@@ -83,7 +83,6 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://edumaster:ci-only@127.0.0.1:5432/edumaster?schema=public
-      DIRECT_URL: postgresql://edumaster:ci-only@127.0.0.1:5432/edumaster?schema=public
     steps:
       - name: Checkout feature branch
         uses: actions/checkout@v4
