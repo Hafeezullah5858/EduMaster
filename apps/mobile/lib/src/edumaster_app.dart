@@ -8,7 +8,18 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 const _blue = Color(0xFF173B70);
-const _apiBase = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:4000/api/v1');
+const _apiBase = String.fromEnvironment('API_BASE_URL', defaultValue: '');
+
+Uri _apiUri(String path) {
+  if (_apiBase.trim().isEmpty) {
+    throw const PortalApiException(503, 'EduMaster server address is not configured. Please install a correctly configured app or contact your school administrator.');
+  }
+  final uri = _apiUri(path);
+  if (kReleaseMode && uri.scheme != 'https') {
+    throw const PortalApiException(503, 'The EduMaster production server must use a secure HTTPS address.');
+  }
+  return uri;
+}
 const _storage = FlutterSecureStorage();
 
 class EduMasterApp extends StatefulWidget {
@@ -45,7 +56,7 @@ class PortalApi {
   }
 
   Future<Map<String, dynamic>> login({required String school, required String role, required String identifier, required String code}) async {
-    final response = await http.post(Uri.parse('$_apiBase/auth/portal/login'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'schoolSlug': school.trim(), 'role': role, 'identifier': identifier.trim(), 'accessCode': code.trim().toUpperCase()})).timeout(const Duration(seconds: 20));
+    final response = await http.post(_apiUri('/auth/portal/login'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'schoolSlug': school.trim(), 'role': role, 'identifier': identifier.trim(), 'accessCode': code.trim().toUpperCase()})).timeout(const Duration(seconds: 20));
     final body = _decode(response);
     if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Login failed. Check your school ID and access code.'));
     final owner = base64Url.encode(utf8.encode('${school.trim().toLowerCase()}|${role.toUpperCase()}|${identifier.trim().toLowerCase()}')).replaceAll('=', '');
@@ -61,7 +72,7 @@ class PortalApi {
   Future<Map<String, dynamic>> get(String path) async {
     final token = await _storage.read(key: 'accessToken');
     if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
-    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
+    final response = await http.get(_apiUri(path), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
     final body = _decode(response);
     if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Unable to load your information.'));
     return body;
@@ -70,7 +81,7 @@ class PortalApi {
   Future<List<dynamic>> getList(String path) async {
     final token = await _storage.read(key: 'accessToken');
     if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
-    final response = await http.get(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
+    final response = await http.get(_apiUri(path), headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'}).timeout(const Duration(seconds: 8));
     final value = jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = value is Map<String, dynamic> ? value : <String, dynamic>{};
@@ -200,7 +211,7 @@ class PortalApi {
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> payload) async {
     final token = await _storage.read(key: 'accessToken');
     if (token == null || token.isEmpty) throw const PortalApiException(401, 'Please sign in again.');
-    final response = await http.post(Uri.parse('$_apiBase$path'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode(payload)).timeout(const Duration(seconds: 8));
+    final response = await http.post(_apiUri(path), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode(payload)).timeout(const Duration(seconds: 8));
     final body = _decode(response);
     if (response.statusCode < 200 || response.statusCode >= 300) throw PortalApiException(response.statusCode, _message(body, 'Unable to save your information.'));
     return body;
