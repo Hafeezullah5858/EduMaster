@@ -14,7 +14,7 @@ Uri _apiUri(String path) {
   if (_apiBase.trim().isEmpty) {
     throw const PortalApiException(503, 'EduMaster server address is not configured. Please install a correctly configured app or contact your school administrator.');
   }
-  final uri = _apiUri(path);
+  final uri = Uri.parse('$_apiBase$path');
   if (kReleaseMode && uri.scheme != 'https') {
     throw const PortalApiException(503, 'The EduMaster production server must use a secure HTTPS address.');
   }
