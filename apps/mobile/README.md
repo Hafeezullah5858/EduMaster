@@ -30,3 +30,28 @@ For Android emulator development, the default API host is `http://10.0.2.2:4000/
 - Real PostgreSQL migration and DB-backed API integration/E2E verification. No production server/domain is configured in this repository yet.
 
 CI runs Flutter dependency resolution, static analysis and widget tests alongside API/web builds and admin regression checks. Signed Android/iOS release builds and live-backend verification are required before calling these apps production-ready.
+
+## Android release signing (required before distribution)
+
+Debug APKs are for testing only. Release builds are signed only with the app owner's private upload keystore; the Gradle configuration deliberately refuses to package a Teacher, Student or Parent release APK/AAB when signing is missing.
+
+Create a private keystore and keep a secure backup. Never commit the keystore or passwords. Configure either:
+
+- `apps/mobile/android/key.properties` (this file is gitignored):
+  ```properties
+  storeFile=/absolute/path/to/edumaster-upload-key.jks
+  storePassword=YOUR_STORE_PASSWORD
+  keyAlias=YOUR_KEY_ALIAS
+  keyPassword=YOUR_KEY_PASSWORD
+  ```
+- Or the environment variables `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` in a trusted build runner.
+
+After the credentials are configured, build each signed APK from `apps/mobile`:
+
+```bash
+flutter build apk --release --flavor teacher -t lib/main_teacher.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
+flutter build apk --release --flavor student -t lib/main_student.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
+flutter build apk --release --flavor parent -t lib/main_parent.dart --dart-define=API_BASE_URL=https://YOUR_API_HOST/api/v1
+```
+
+The same signing identity must be preserved for every future update of each app. Do not generate a new keystore for an update.
