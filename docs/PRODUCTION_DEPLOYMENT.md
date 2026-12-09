@@ -34,7 +34,7 @@ Use a supported Ubuntu LTS VPS. The existing planning baseline is 4 vCPU, 8 GB R
    - `openssl rand -hex 32` for `POSTGRES_PASSWORD` and `MFA_ENCRYPTION_KEY`.
    - `openssl rand -base64 48` for `JWT_ACCESS_SECRET`.
 4. URL-encode reserved characters in the PostgreSQL password before placing it in `DATABASE_URL` and `DIRECT_URL`.
-5. Set `APP_DOMAIN`, `ACME_EMAIL`, `WEB_ORIGIN=https://<domain>` and `NEXT_PUBLIC_API_BASE_URL=https://<domain>/api/v1`.
+5. Set `APP_DOMAIN`, `ACME_EMAIL`, `WEB_ORIGIN=https://<domain>` and `API_SERVER_URL=http://api:4000` for the web server's same-origin API proxy. For a separately hosted web service, set `API_SERVER_URL` to the API service's HTTPS origin (for example `https://<api-host>`)..
 6. Save the environment file on the host only: `chmod 600 .env.production`. Never commit or send production secrets in chat.
 7. Start PostgreSQL and wait for its health check:
    ```bash
