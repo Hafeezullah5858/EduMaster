@@ -5,6 +5,8 @@ page = (root / "apps/web/app/page.tsx").read_text()
 proxy_path = root / "apps/web/app/api/v1/[...path]/route.ts"
 proxy = proxy_path.read_text()
 blueprint = (root / "render.yaml").read_text()
+dockerfile = (root / "apps/web/Dockerfile").read_text()
+compose = (root / "docker-compose.production.yml").read_text()
 
 checks = {
     "browser uses same-origin versioned API path": "const API = '/api/v1';" in page,
@@ -16,6 +18,8 @@ checks = {
     "proxy reports missing configuration clearly": "API_SERVER_URL is not configured" in proxy,
     "Render web service declares runtime API origin": "key: API_SERVER_URL" in blueprint,
     "legacy mismatched public API variable is removed": "NEXT_PUBLIC_API_BASE_URL" not in blueprint and "NEXT_PUBLIC_API_URL" not in page,
+    "Docker build creates optional public asset directory": "RUN mkdir -p public && npm run build" in dockerfile,
+    "Compose configures API origin at runtime": "API_SERVER_URL: http://api:4000" in compose and "NEXT_PUBLIC_API_BASE_URL" not in compose,
 }
 for label, ok in checks.items():
     print(("PASS " if ok else "FAIL ") + label)
