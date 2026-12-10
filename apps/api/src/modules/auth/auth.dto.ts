@@ -1,6 +1,6 @@
-import { IsEmail, IsString, MinLength, IsOptional, IsUUID, MaxLength } from 'class-validator';
+import { IsString, MinLength, IsOptional, IsUUID, MaxLength } from 'class-validator';
 export class RegisterDto {
- @IsEmail() email!: string;
+ @IsString() @MinLength(3) @MaxLength(254) email!: string;
  @IsString() @MinLength(8) password!: string;
  @IsString() @MinLength(2) @MaxLength(120) fullName!: string;
  @IsString() @MinLength(2) @MaxLength(160) schoolName!: string;
