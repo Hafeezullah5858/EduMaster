@@ -112,7 +112,10 @@ export class AuthService {
  }
 
  async login(dto: LoginDto, userAgent?: string, ipAddress?: string) {
-  const email = dto.email.toLowerCase().trim();
+  const loginIdentifier = dto.email.toLowerCase().trim();
+  const ownerLoginId = (process.env.SUPER_ADMIN_LOGIN_ID || 'superadmin').toLowerCase().trim();
+  const ownerEmail = (process.env.SUPER_ADMIN_EMAIL || '').toLowerCase().trim();
+  const email = loginIdentifier === ownerLoginId && ownerEmail ? ownerEmail : loginIdentifier;
   const user = await this.prisma.user.findUnique({ where: { email }, include: { memberships: true } });
   const now = new Date();
   if (!user || user.status !== 'ACTIVE') { await this.recordSecurityEvent('auth.login.failed', null, { emailHash: createHash('sha256').update(email).digest('hex'), ipAddress: ipAddress || null, userAgent: userAgent?.slice(0, 300) || null, reason: 'unknown_or_inactive_account' }); throw new UnauthorizedException('Invalid email or password'); }
