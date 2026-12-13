@@ -287,7 +287,7 @@ async function deleteSchoolAnnouncement(item:SchoolAnnouncementRecord){if(!windo
  async function signIn(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault(); setBusy(true); setError('');
   try { const response=await fetch(`${API}/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,otp:mfaCode||undefined}),cache:'no-store'}); const data=await response.json().catch(()=>null); if(!response.ok) throw new Error(Array.isArray(data?.message)?data.message.join(', '):(data?.message||'login')); setMfaCode(''); if(!data.accessToken) throw new Error('token'); setToken(data.accessToken); setRole(data.role||''); if(data.role==='super_admin') await loadSuperAdmin(data.accessToken); else await loadDashboard(data.accessToken); }
-  catch { setError(t.error); setBusy(false); }
+  catch (e) { setError(e instanceof Error ? e.message : t.error); setBusy(false); }
  }
  function signOut(){setToken('');setRole('');setSummary(null);setSuperOverview(null);setSuperSchools([]);setPlatformAuditLogs([]);setStudents([]);setPassword('');setError('');setStudentError('');setStudentNotice('');setSuperError('');setSuperNotice('');}
  useEffect(()=>{ if(token) void loadDashboard(token); },[]);
