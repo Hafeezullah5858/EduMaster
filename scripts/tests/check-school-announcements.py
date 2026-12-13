@@ -27,6 +27,9 @@ checks = {
     'announcement delete endpoint is school scoped and audited': "@Delete(':id')" in controller and 'schoolAnnouncement.delete({where:{id}})' in service and "action:'school.announcement.deleted'" in service,
     'Super Admin dashboard refreshed with responsive executive styling': '.super-dashboard .dash-head' in (root / 'apps/web/app/globals.css').read_text() and '@media(max-width:700px)' in (root / 'apps/web/app/globals.css').read_text(),
     'school registry exposes profile editing and safe tenant cancellation': 'Edit profile' in page and 'cancelSchoolTenant' in page and 'id="school-profile-management"' in page,
+    'classes support school-scoped edit and guarded delete API': "@Patch(':id')" in (root / 'apps/api/src/modules/classes/classes.controller.ts').read_text() and "@Delete(':id')" in (root / 'apps/api/src/modules/classes/classes.controller.ts').read_text() and 'async update(schoolId: string' in (root / 'apps/api/src/modules/classes/classes.service.ts').read_text() and 'async remove(schoolId: string' in (root / 'apps/api/src/modules/classes/classes.service.ts').read_text(),
+    'class deletion is blocked when academic or student records are linked': 'if (references > 0) throw new ConflictException' in (root / 'apps/api/src/modules/classes/classes.service.ts').read_text(),
+    'School Admin class list exposes edit and delete actions': 'function editClass' in page and 'function deleteClass' in page and 'Save class changes' in page,
 }
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)
