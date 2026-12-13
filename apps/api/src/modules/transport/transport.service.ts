@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AssignTransportStudentDto, CreateTransportRouteDto, CreateTransportVehicleDto } from './transport.dto';
+import { AssignTransportStudentDto, CreateTransportRouteDto, CreateTransportVehicleDto, UpdateTransportRouteDto, UpdateTransportVehicleDto } from './transport.dto';
 
 @Injectable()
 export class TransportService {
@@ -14,6 +14,13 @@ export class TransportService {
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('Route name is required');
     try { return await this.prisma.transportRoute.create({ data: { schoolId, name, description: dto.description?.trim() || null, baseMonthlyFee: dto.baseMonthlyFee } }); }
+    catch (error: any) { if (error?.code === 'P2002') throw new ConflictException('Route name already exists in this school'); throw error; }
+  }
+
+  async updateRoute(schoolId: string, id: string, dto: UpdateTransportRouteDto) {
+    const before = await this.prisma.transportRoute.findFirst({ where: { id, schoolId }, select: { id: true } });
+    if (!before) throw new NotFoundException('Route not found in this school');
+    try { return await this.prisma.transportRoute.update({ where: { id }, data: { name: dto.name?.trim(), description: dto.description === undefined ? undefined : dto.description.trim() || null, baseMonthlyFee: dto.baseMonthlyFee } }); }
     catch (error: any) { if (error?.code === 'P2002') throw new ConflictException('Route name already exists in this school'); throw error; }
   }
 
@@ -35,6 +42,15 @@ export class TransportService {
     try {
       return await this.prisma.transportVehicle.create({ data: { schoolId, routeId: route.id, vehicleNo: dto.vehicleNo.trim(), registrationNo: dto.registrationNo.trim().toUpperCase(), capacity: dto.capacity, driverName: dto.driverName.trim(), driverPhone: dto.driverPhone?.trim() || null }, include: { route: { select: { name: true } } } });
     } catch (error: any) { if (error?.code === 'P2002') throw new ConflictException('Vehicle number or registration already exists in this school'); throw error; }
+  }
+
+  async updateVehicle(schoolId: string, id: string, dto: UpdateTransportVehicleDto) {
+    const before = await this.prisma.transportVehicle.findFirst({ where: { id, schoolId }, select: { id: true, capacity: true } });
+    if (!before) throw new NotFoundException('Vehicle not found in this school');
+    if (dto.routeId) { const route = await this.prisma.transportRoute.findFirst({ where: { id: dto.routeId, schoolId, isActive: true }, select: { id: true } }); if (!route) throw new NotFoundException('Active route not found in this school'); }
+    if (dto.capacity !== undefined) { const occupied = await this.prisma.transportAssignment.count({ where: { schoolId, vehicleId: id, isActive: true } }); if (dto.capacity < occupied) throw new ConflictException('Capacity cannot be lower than current active assignments'); }
+    try { return await this.prisma.transportVehicle.update({ where: { id }, data: { routeId: dto.routeId, vehicleNo: dto.vehicleNo?.trim(), registrationNo: dto.registrationNo?.trim().toUpperCase(), capacity: dto.capacity, driverName: dto.driverName?.trim(), driverPhone: dto.driverPhone === undefined ? undefined : dto.driverPhone.trim() || null }, include: { route: { select: { name: true } }, _count: { select: { assignments: { where: { isActive: true } } } } } }); }
+    catch (error: any) { if (error?.code === 'P2002') throw new ConflictException('Vehicle number or registration already exists in this school'); throw error; }
   }
 
   async deactivateVehicle(schoolId: string, id: string) {
