@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto } from './academic-admin.dto';
+import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto, UpdateExamDto, UpdateSubjectDto, UpdateTimetableDto } from './academic-admin.dto';
 
 @Injectable()
 export class AcademicAdminService {
@@ -15,6 +15,34 @@ export class AcademicAdminService {
     if (!name || !code) throw new BadRequestException('Subject name and code are required');
     try { return await this.prisma.subject.create({ data: { schoolId, name, code } }); }
     catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Subject code already exists in this school'); throw e; }
+  }
+
+  async updateSubject(schoolId: string, id: string, dto: UpdateSubjectDto) {
+    const existing = await this.prisma.subject.findFirst({ where: { id, schoolId }, select: { id: true } });
+    if (!existing) throw new NotFoundException('Subject not found in this school');
+    const name = dto.name?.trim();
+    const code = dto.code?.trim().toUpperCase();
+    if (dto.name !== undefined && !name) throw new BadRequestException('Subject name is required');
+    if (dto.code !== undefined && !code) throw new BadRequestException('Subject code is required');
+    try {
+      return await this.prisma.subject.update({ where: { id }, data: { ...(name ? { name } : {}), ...(code ? { code } : {}) } });
+    } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException('Subject code already exists in this school');
+      throw error;
+    }
+  }
+
+  async deleteSubject(schoolId: string, id: string) {
+    const subject = await this.prisma.subject.findFirst({
+      where: { id, schoolId },
+      include: { _count: { select: { timetableEntries: true, exams: true } } },
+    });
+    if (!subject) throw new NotFoundException('Subject not found in this school');
+    if (subject._count.timetableEntries + subject._count.exams > 0) {
+      throw new ConflictException('This subject is linked to timetable or exam records. Keep it to preserve academic history.');
+    }
+    await this.prisma.subject.delete({ where: { id } });
+    return { deleted: true, id };
   }
 
   async assignTeacher(schoolId: string, dto: AssignTeacherDto) {
@@ -87,6 +115,49 @@ export class AcademicAdminService {
       if (error?.code === 'P2034') throw new ConflictException('Timetable changed concurrently; please retry');
       throw error;
     }
+  }
+
+  async updateTimetable(schoolId: string, id: string, dto: UpdateTimetableDto) {
+    const current = await this.prisma.timetableEntry.findFirst({ where: { id, schoolId } });
+    if (!current) throw new NotFoundException('Timetable entry not found in this school');
+    const next = { classId: dto.classId ?? current.classId, subjectId: dto.subjectId ?? current.subjectId, teacherId: dto.teacherId ?? current.teacherId, dayOfWeek: dto.dayOfWeek ?? current.dayOfWeek, startsAt: dto.startsAt ?? current.startsAt, endsAt: dto.endsAt ?? current.endsAt };
+    if (next.endsAt <= next.startsAt) throw new BadRequestException('End time must be after start time');
+    const [klass, subject, teacher, assignment] = await Promise.all([
+      this.prisma.schoolClass.findFirst({ where: { id: next.classId, schoolId }, select: { id: true } }),
+      this.prisma.subject.findFirst({ where: { id: next.subjectId, schoolId }, select: { id: true } }),
+      this.prisma.teacher.findFirst({ where: { id: next.teacherId, schoolId, isActive: true }, select: { id: true } }),
+      this.prisma.classTeacher.findFirst({ where: { schoolId, classId: next.classId, teacherId: next.teacherId }, select: { id: true } }),
+    ]);
+    if (!klass || !subject || !teacher || !assignment) throw new NotFoundException('Class, subject, or assigned active teacher is invalid for this school');
+    const overlap = await this.prisma.timetableEntry.findFirst({ where: { schoolId, id: { not: id }, dayOfWeek: next.dayOfWeek, OR: [{ classId: next.classId }, { teacherId: next.teacherId }], startsAt: { lt: next.endsAt }, endsAt: { gt: next.startsAt } }, select: { id: true } });
+    if (overlap) throw new ConflictException('This class or teacher already has a timetable entry during that time');
+    return this.prisma.timetableEntry.update({ where: { id }, data: { ...next, ...(dto.room !== undefined ? { room: dto.room?.trim() || null } : {}) } });
+  }
+
+  async deleteTimetable(schoolId: string, id: string) {
+    const entry = await this.prisma.timetableEntry.findFirst({ where: { id, schoolId }, select: { id: true } });
+    if (!entry) throw new NotFoundException('Timetable entry not found in this school');
+    await this.prisma.timetableEntry.delete({ where: { id } });
+    return { deleted: true, id };
+  }
+
+  async updateExam(schoolId: string, id: string, dto: UpdateExamDto) {
+    const exam = await this.prisma.exam.findFirst({ where: { id, schoolId }, select: { id: true } });
+    if (!exam) throw new NotFoundException('Exam not found in this school');
+    const [klass, subject] = await Promise.all([
+      dto.classId ? this.prisma.schoolClass.findFirst({ where: { id: dto.classId, schoolId }, select: { id: true } }) : Promise.resolve(true),
+      dto.subjectId ? this.prisma.subject.findFirst({ where: { id: dto.subjectId, schoolId }, select: { id: true } }) : Promise.resolve(true),
+    ]);
+    if (!klass || !subject) throw new NotFoundException('Class or subject not found in this school');
+    return this.prisma.exam.update({ where: { id }, data: { ...(dto.classId ? { classId: dto.classId } : {}), ...(dto.subjectId ? { subjectId: dto.subjectId } : {}), ...(dto.title !== undefined ? { title: dto.title.trim() } : {}), ...(dto.examDate ? { examDate: new Date(dto.examDate) } : {}), ...(dto.totalMarks !== undefined ? { totalMarks: dto.totalMarks } : {}) } });
+  }
+
+  async deleteExam(schoolId: string, id: string) {
+    const exam = await this.prisma.exam.findFirst({ where: { id, schoolId }, include: { _count: { select: { results: true } } } });
+    if (!exam) throw new NotFoundException('Exam not found in this school');
+    if (exam._count.results > 0) throw new ConflictException('This exam already has student results. Keep it to preserve academic history.');
+    await this.prisma.exam.delete({ where: { id } });
+    return { deleted: true, id };
   }
 
   async createExam(schoolId: string, dto: CreateExamDto) {

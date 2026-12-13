@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateFeeInvoiceDto, RecordFeePaymentDto } from './fees.dto';
+import { CreateFeeInvoiceDto, RecordFeePaymentDto, UpdateFeeInvoiceDto } from './fees.dto';
 
 @Injectable()
 export class FeesService {
@@ -33,6 +33,53 @@ export class FeesService {
   }
 
 
+  async update(schoolId: string, invoiceId: string, dto: UpdateFeeInvoiceDto) {
+    const student = await this.prisma.feeInvoice.findFirst({ where: { id: invoiceId, schoolId }, select: { id: true } });
+    if (!student) throw new NotFoundException('Invoice not found in this school');
+    try {
+      return await this.prisma.$transaction(async tx => {
+        const invoice = await tx.feeInvoice.findFirst({ where: { id: invoiceId, schoolId }, include: { payments: true } });
+        if (!invoice) throw new NotFoundException('Invoice not found in this school');
+        if (invoice.status !== 'unpaid' || invoice.payments.length) throw new BadRequestException('Only unpaid invoices with no recorded payments can be edited');
+        const updated = await tx.feeInvoice.updateMany({
+          where: { id: invoiceId, schoolId, status: 'unpaid' },
+          data: { invoiceNo: dto.invoiceNo.trim(), amount: dto.amount, dueDate: new Date(dto.dueDate) },
+        });
+        if (updated.count !== 1) throw new ConflictException('Invoice changed; reload and try again');
+        return tx.feeInvoice.findFirstOrThrow({
+          where: { id: invoiceId, schoolId },
+          include: { student: { select: { id: true, admissionNo: true, firstName: true, lastName: true } }, payments: true },
+        });
+      }, { isolationLevel: 'Serializable' });
+    } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException('Invoice number already exists in this school');
+      if (error?.code === 'P2034') throw new ConflictException('Invoice changed during update; please retry');
+      throw error;
+    }
+  }
+
+  async cancel(schoolId: string, invoiceId: string) {
+    try {
+      return await this.prisma.$transaction(async tx => {
+        const invoice = await tx.feeInvoice.findFirst({ where: { id: invoiceId, schoolId }, include: { payments: true } });
+        if (!invoice) throw new NotFoundException('Invoice not found in this school');
+        if (invoice.status !== 'unpaid' || invoice.payments.length) throw new BadRequestException('Only unpaid invoices with no recorded payments can be cancelled');
+        const updated = await tx.feeInvoice.updateMany({
+          where: { id: invoiceId, schoolId, status: 'unpaid' },
+          data: { status: 'cancelled' },
+        });
+        if (updated.count !== 1) throw new ConflictException('Invoice changed; reload and try again');
+        return tx.feeInvoice.findFirstOrThrow({
+          where: { id: invoiceId, schoolId },
+          include: { student: { select: { id: true, admissionNo: true, firstName: true, lastName: true } }, payments: true },
+        });
+      }, { isolationLevel: 'Serializable' });
+    } catch (error: any) {
+      if (error?.code === 'P2034') throw new ConflictException('Invoice changed during cancellation; please retry');
+      throw error;
+    }
+  }
+
   async receipt(schoolId: string, invoiceId: string) {
     const invoice = await this.prisma.feeInvoice.findFirst({
       where: { id: invoiceId, schoolId },
@@ -57,6 +104,7 @@ export class FeesService {
       result = await this.prisma.$transaction(async tx => {
         const invoice = await tx.feeInvoice.findFirst({ where: { id: invoiceId, schoolId }, include: { payments: true } });
         if (!invoice) throw new NotFoundException('Invoice not found in this school');
+        if (invoice.status === 'cancelled') throw new BadRequestException('Cancelled invoices cannot receive payments');
         const paidSoFar = invoice.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
         const balance = Number(invoice.amount) - paidSoFar;
         if (dto.amount > balance + 0.00001) throw new BadRequestException(`Payment exceeds outstanding balance (${balance.toFixed(2)})`);

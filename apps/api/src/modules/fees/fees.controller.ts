@@ -1,7 +1,7 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { CreateFeeInvoiceDto, RecordFeePaymentDto } from './fees.dto';
+import { CreateFeeInvoiceDto, RecordFeePaymentDto, UpdateFeeInvoiceDto } from './fees.dto';
 import { FeesService } from './fees.service';
 
 @Controller('fees')
@@ -18,6 +18,18 @@ export class FeesController {
     this.assertSchoolContext(user.schoolId);
     this.assertFinanceRole(user.role);
     return this.fees.create(user.schoolId, dto);
+  }
+  @Patch('invoices/:id')
+  update(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateFeeInvoiceDto) {
+    this.assertSchoolContext(user.schoolId);
+    this.assertFinanceRole(user.role);
+    return this.fees.update(user.schoolId, id, dto);
+  }
+  @Patch('invoices/:id/cancel')
+  cancel(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
+    this.assertSchoolContext(user.schoolId);
+    this.assertFinanceRole(user.role);
+    return this.fees.cancel(user.schoolId, id);
   }
   @Get('invoices/:id/receipt') receipt(@CurrentUser() user: { schoolId?: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) {
     this.assertSchoolContext(user.schoolId);

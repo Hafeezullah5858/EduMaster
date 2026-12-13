@@ -16,6 +16,15 @@ export class HrPayrollService {
       return employee;
     } catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Employee number already exists in this school'); throw e; }
   }
+  async deactivateEmployee(schoolId: string, id: string, actorUserId: string) {
+    const employee = await this.prisma.employee.findFirst({ where: { id, schoolId }, select: { id: true, isActive: true } });
+    if (!employee) throw new NotFoundException('Employee not found in this school');
+    if (!employee.isActive) return employee;
+    const updated = await this.prisma.employee.update({ where: { id }, data: { isActive: false } });
+    await this.prisma.platformAuditLog.create({ data: { actorUserId, action: 'hr.employee.deactivated', entityType: 'employee', entityId: id, metadata: { schoolId } } });
+    return updated;
+  }
+
   async updateEmployee(schoolId: string, id: string, actorUserId: string, dto: UpdateEmployeeDto) {
     const before = await this.prisma.employee.findFirst({ where: { id, schoolId }, select: { id: true } });
     if (!before) throw new NotFoundException('Employee not found in this school');

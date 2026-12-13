@@ -14,6 +14,7 @@ export class HrPayrollController {
   }
   @Get('employees') employees(@CurrentUser() u: {schoolId?:string;role:string}, @Query('includeInactive') inactive?:string) { this.assertAdmin(u); return this.service.listEmployees(u.schoolId,inactive==='true'); }
   @Post('employees') createEmployee(@CurrentUser() u:{schoolId?:string;role:string;sub:string},@Body() d:CreateEmployeeDto){this.assertAdmin(u);return this.service.createEmployee(u.schoolId,u.sub,d);}
+  @Delete('employees/:id') deactivateEmployee(@CurrentUser() u:{schoolId?:string;role:string;sub:string},@Param('id',new ParseUUIDPipe()) id:string){this.assertAdmin(u);return this.service.deactivateEmployee(u.schoolId,id,u.sub);}
   @Patch('employees/:id') updateEmployee(@CurrentUser() u:{schoolId?:string;role:string;sub:string},@Param('id',new ParseUUIDPipe()) id:string,@Body() d:UpdateEmployeeDto){this.assertAdmin(u);return this.service.updateEmployee(u.schoolId,id,u.sub,d);}
   @Get('attendance') attendance(@CurrentUser() u:{schoolId?:string;role:string},@Query('from') from?:string,@Query('to') to?:string){this.assertAdmin(u);return this.service.listEmployeeAttendance(u.schoolId,from,to);}
   @Post('attendance') recordAttendance(@CurrentUser() u:{schoolId?:string;role:string;sub:string},@Body() d:RecordEmployeeAttendanceDto){this.assertAdmin(u);return this.service.recordEmployeeAttendance(u.schoolId,u.sub,d);}

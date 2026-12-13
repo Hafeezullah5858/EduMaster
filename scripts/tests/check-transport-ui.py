@@ -11,7 +11,7 @@ checks = {
     'route vehicle and assignment can be deactivated': "deactivateTransportItem('routes/'+route.id" in page and "deactivateTransportItem('vehicles/'+vehicle.id" in page and "deactivateTransportItem('assignments/'+item.id" in page,
     'Student and Parent apps display assigned route and driver information': '_transportCard' in mobile and "'pickupPoint'" in mobile and "'driverPhone'" in mobile,
     'transport dashboard is module gated': 'schoolModuleVisibility.transport !== false' in page,
-    'assignment choices are limited to active students and available vehicles': 'students.filter(item=>item.isActive)' in page and "item.isActive&&(item._count?.assignments??0)<item.capacity" in page,
+    'assignment choices are limited to active students and available vehicles': 'students.filter(item=>item.isActive)' in page and "transportVehicles.filter(item=>item.isActive&&((item._count?.assignments??0)<item.capacity||transportAssignments.find(a=>a.id===transportAssignmentEditingId)?.vehicle.id===item.id))" in page,
 }
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)

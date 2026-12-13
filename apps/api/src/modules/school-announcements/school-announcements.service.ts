@@ -26,6 +26,15 @@ export class SchoolAnnouncementsService {
     await this.prisma.platformAuditLog.create({data:{actorUserId,action:'school.announcement.updated',entityType:'school_announcement',entityId:id,metadata:{schoolId,isPublished:row.isPublished}}});
     return row;
   }
+  async remove(schoolId:string,actorUserId:string,id:string){
+    const existing=await this.prisma.schoolAnnouncement.findFirst({where:{id,schoolId},select:{id:true,title:true}});
+    if(!existing)throw new NotFoundException('Announcement not found in this school');
+    await this.prisma.$transaction(async tx=>{
+      await tx.schoolAnnouncement.delete({where:{id}});
+      await tx.platformAuditLog.create({data:{actorUserId,action:'school.announcement.deleted',entityType:'school_announcement',entityId:id,metadata:{schoolId,title:existing.title}}});
+    });
+    return {deleted:true,id};
+  }
   async portalFeed(accountId:string,schoolId:string,role:string){
     const now=new Date();
     const account=await this.prisma.portalAccount.findFirst({where:{id:accountId,schoolId,role:role.toUpperCase() as any,isActive:true,revokedAt:null},select:{studentId:true,teacherId:true,guardianId:true}});
