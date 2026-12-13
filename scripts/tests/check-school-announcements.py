@@ -23,7 +23,10 @@ checks = {
     'portal controller exposes announcement feed': "@Get('announcements')" in portal_controller and 'schoolAnnouncements.portalFeed' in portal_controller,
     'portal module imports exported announcement service module': 'SchoolAnnouncementsModule' in portal_module,
     'module is registered and Super Admin policy enforced': 'SchoolAnnouncementsModule' in app and "path.startsWith('school-announcements')) return 'announcements'" in guard and "{ key: 'announcements', label: 'School Announcements' }" in catalog,
-    'School Admin UI creates and unpublishes in-app announcements': 'schoolModuleVisibility.announcements !== false' in page and 'createSchoolAnnouncement' in page and 'setAnnouncementPublished' in page,
+    'School Admin UI creates, edits, unpublishes and deletes announcements': 'schoolModuleVisibility.announcements !== false' in page and 'createSchoolAnnouncement' in page and 'editSchoolAnnouncement' in page and 'deleteSchoolAnnouncement' in page and 'setAnnouncementPublished' in page,
+    'announcement delete endpoint is school scoped and audited': "@Delete(':id')" in controller and 'schoolAnnouncement.delete({where:{id}})' in service and "action:'school.announcement.deleted'" in service,
+    'Super Admin dashboard refreshed with responsive executive styling': '.super-dashboard .dash-head' in (root / 'apps/web/app/globals.css').read_text() and '@media(max-width:700px)' in (root / 'apps/web/app/globals.css').read_text(),
+    'school registry exposes profile editing and safe tenant cancellation': 'Edit profile' in page and 'cancelSchoolTenant' in page and 'id="school-profile-management"' in page,
 }
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)
