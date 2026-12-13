@@ -9,6 +9,15 @@ export class CreateAdmissionApplicationDto {
   @IsOptional() @IsUUID() requestedClassId?: string;
 }
 
+export class UpdateAdmissionApplicationDto {
+  @IsOptional() @IsString() @MaxLength(100) firstName?: string;
+  @IsOptional() @IsString() @MaxLength(100) lastName?: string;
+  @IsOptional() @IsDateString({ strict: true }) dateOfBirth?: string;
+  @IsOptional() @IsString() @MaxLength(150) guardianName?: string;
+  @IsOptional() @IsString() @MaxLength(40) guardianPhone?: string;
+  @IsOptional() @IsUUID() requestedClassId?: string;
+}
+
 export class ReviewAdmissionApplicationDto {
   @IsString() @IsNotEmpty() @MaxLength(40) admissionNo!: string;
   @IsOptional() @IsUUID() classId?: string;
