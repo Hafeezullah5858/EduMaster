@@ -16,6 +16,16 @@ export class AccountingService {
       return account;
     } catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Account code already exists in this school'); throw e; }
   }
+  async deactivateAccount(schoolId: string, actorUserId: string, id: string) {
+    const account = await this.prisma.accountingAccount.findFirst({ where: { id, schoolId } });
+    if (!account) throw new NotFoundException('Account not found in this school');
+    if (!account.isActive) return account;
+    const updated = await this.prisma.accountingAccount.updateMany({ where: { id, schoolId, isActive: true }, data: { isActive: false } });
+    if (!updated.count) throw new ConflictException('Account status changed; refresh and retry');
+    await this.prisma.platformAuditLog.create({ data: { actorUserId, action: 'accounting.account.deactivated', entityType: 'accounting_account', entityId: id, metadata: { schoolId, code: account.code } } });
+    return this.prisma.accountingAccount.findFirstOrThrow({ where: { id, schoolId } });
+  }
+
   async createJournalEntry(schoolId: string, actorUserId: string, dto: CreateJournalEntryDto) {
     if (new Set(dto.lines.map(x => x.accountId)).size !== dto.lines.length) throw new BadRequestException('Each account can appear only once in a journal entry');
     let debitCents = 0; let creditCents = 0;
