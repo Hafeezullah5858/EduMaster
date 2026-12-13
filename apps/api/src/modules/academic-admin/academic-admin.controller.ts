@@ -2,7 +2,7 @@ import { Body, Controller, Delete, ForbiddenException, Get, Param, ParseUUIDPipe
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AcademicAdminService } from './academic-admin.service';
-import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto, UpdateSubjectDto } from './academic-admin.dto';
+import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto, UpdateExamDto, UpdateSubjectDto, UpdateTimetableDto } from './academic-admin.dto';
 
 @Controller('academic-admin')
 @UseGuards(JwtAuthGuard)
@@ -16,8 +16,8 @@ export class AcademicAdminController {
   @Delete('subjects/:id') deleteSubject(@CurrentUser() u: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.deleteSubject(u.schoolId, id); }
   @Post('teacher-assignments') assignTeacher(@CurrentUser() u: { schoolId: string; role: string }, @Body() d: AssignTeacherDto) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.assignTeacher(u.schoolId, d); }
   @Post('timetable') createTimetable(@CurrentUser() u: { schoolId: string; role: string }, @Body() d: CreateTimetableDto) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.createTimetable(u.schoolId, d); }
-  @Get('exams') exams(@CurrentUser() u: { schoolId?: string; role: string }) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.listExams(u.schoolId); }
+  @Patch('timetable/:id') updateTimetable(@CurrentUser() u: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() d: UpdateTimetableDto) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.updateTimetable(u.schoolId, id, d); }\n  @Delete('timetable/:id') deleteTimetable(@CurrentUser() u: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.deleteTimetable(u.schoolId, id); }\n  @Get('exams') exams(@CurrentUser() u: { schoolId?: string; role: string }) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.listExams(u.schoolId); }
   @Get('timetable') timetable(@CurrentUser() u: { schoolId?: string; role: string }, @Query('classId') classId?: string, @Query('dayOfWeek') dayOfWeek?: string) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.listTimetable(u.schoolId, classId, dayOfWeek); }
-  @Post('exams') createExam(@CurrentUser() u: { schoolId: string; role: string }, @Body() d: CreateExamDto) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.createExam(u.schoolId, d); }
+  @Patch('exams/:id') updateExam(@CurrentUser() u: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string, @Body() d: UpdateExamDto) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.updateExam(u.schoolId, id, d); }\n  @Delete('exams/:id') deleteExam(@CurrentUser() u: { schoolId: string; role: string }, @Param('id', new ParseUUIDPipe()) id: string) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.deleteExam(u.schoolId, id); }\n  @Post('exams') createExam(@CurrentUser() u: { schoolId: string; role: string }, @Body() d: CreateExamDto) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.createExam(u.schoolId, d); }
   @Post('results') saveResult(@CurrentUser() u: { schoolId: string; role: string }, @Body() d: SaveExamResultDto) { this.assertAdmin(u.role); this.assertSchoolContext(u.schoolId); return this.academic.saveResult(u.schoolId, d); }
 }
