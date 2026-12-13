@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateAdmissionApplicationDto, RejectAdmissionApplicationDto, ReviewAdmissionApplicationDto } from './admissions.dto';
+import { CreateAdmissionApplicationDto, RejectAdmissionApplicationDto, ReviewAdmissionApplicationDto, UpdateAdmissionApplicationDto } from './admissions.dto';
 
 @Injectable()
 export class AdmissionsService {
@@ -27,6 +27,31 @@ export class AdmissionsService {
       if (Number.isNaN(dateOfBirth.getTime()) || dateOfBirth.getTime() > Date.now()) throw new BadRequestException('Date of birth must be a valid date in the past');
     }
     return this.prisma.admissionApplication.create({ data: { schoolId, firstName, lastName: dto.lastName?.trim() || null, guardianName, guardianPhone, requestedClassId: dto.requestedClassId, dateOfBirth } });
+  }
+
+  async update(schoolId: string, id: string, dto: UpdateAdmissionApplicationDto) {
+    const current = await this.prisma.admissionApplication.findFirst({ where: { id, schoolId } });
+    if (!current) throw new NotFoundException('Admission application not found');
+    if (current.status !== 'PENDING') throw new ConflictException('Only pending applications can be edited');
+    if (dto.requestedClassId) {
+      const cls = await this.prisma.schoolClass.findFirst({ where: { id: dto.requestedClassId, schoolId } });
+      if (!cls) throw new NotFoundException('Requested class not found in this school');
+    }
+    let dateOfBirth: Date | undefined;
+    if (dto.dateOfBirth !== undefined) {
+      dateOfBirth = new Date(dto.dateOfBirth);
+      if (Number.isNaN(dateOfBirth.getTime()) || dateOfBirth.getTime() > Date.now()) throw new BadRequestException('Date of birth must be a valid date in the past');
+    }
+    const data: any = {};
+    if (dto.firstName !== undefined) { if (!dto.firstName.trim()) throw new BadRequestException('Student first name is required'); data.firstName = dto.firstName.trim(); }
+    if (dto.lastName !== undefined) data.lastName = dto.lastName.trim() || null;
+    if (dto.guardianName !== undefined) { if (!dto.guardianName.trim()) throw new BadRequestException('Guardian name is required'); data.guardianName = dto.guardianName.trim(); }
+    if (dto.guardianPhone !== undefined) { if (!dto.guardianPhone.trim()) throw new BadRequestException('Guardian phone is required'); data.guardianPhone = dto.guardianPhone.trim(); }
+    if (dto.requestedClassId !== undefined) data.requestedClassId = dto.requestedClassId || null;
+    if (dateOfBirth !== undefined) data.dateOfBirth = dateOfBirth;
+    const result = await this.prisma.admissionApplication.updateMany({ where: { id, schoolId, status: 'PENDING' }, data });
+    if (!result.count) throw new ConflictException('Application was reviewed while being edited');
+    return this.prisma.admissionApplication.findFirstOrThrow({ where: { id, schoolId } });
   }
 
   async approve(schoolId: string, id: string, dto: ReviewAdmissionApplicationDto) {
