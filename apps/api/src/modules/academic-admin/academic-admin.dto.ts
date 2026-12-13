@@ -1,5 +1,9 @@
 import { IsDateString, IsInt, IsNumber, IsOptional, IsString, IsUUID, IsBoolean, Max, MaxLength, Min, MinLength, Matches } from 'class-validator';
 
+export class UpdateSubjectDto {
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100) name?: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(24) code?: string;
+}
 export class CreateSubjectDto {
   @IsString() @MinLength(1) @MaxLength(100) name!: string;
   @IsString() @MinLength(1) @MaxLength(24) code!: string;
