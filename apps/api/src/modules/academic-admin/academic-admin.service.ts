@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto } from './academic-admin.dto';
+import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto, UpdateSubjectDto } from './academic-admin.dto';
 
 @Injectable()
 export class AcademicAdminService {
@@ -15,6 +15,34 @@ export class AcademicAdminService {
     if (!name || !code) throw new BadRequestException('Subject name and code are required');
     try { return await this.prisma.subject.create({ data: { schoolId, name, code } }); }
     catch (e: any) { if (e?.code === 'P2002') throw new ConflictException('Subject code already exists in this school'); throw e; }
+  }
+
+  async updateSubject(schoolId: string, id: string, dto: UpdateSubjectDto) {
+    const existing = await this.prisma.subject.findFirst({ where: { id, schoolId }, select: { id: true } });
+    if (!existing) throw new NotFoundException('Subject not found in this school');
+    const name = dto.name?.trim();
+    const code = dto.code?.trim().toUpperCase();
+    if (dto.name !== undefined && !name) throw new BadRequestException('Subject name is required');
+    if (dto.code !== undefined && !code) throw new BadRequestException('Subject code is required');
+    try {
+      return await this.prisma.subject.update({ where: { id }, data: { ...(name ? { name } : {}), ...(code ? { code } : {}) } });
+    } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException('Subject code already exists in this school');
+      throw error;
+    }
+  }
+
+  async deleteSubject(schoolId: string, id: string) {
+    const subject = await this.prisma.subject.findFirst({
+      where: { id, schoolId },
+      include: { _count: { select: { timetableEntries: true, exams: true } } },
+    });
+    if (!subject) throw new NotFoundException('Subject not found in this school');
+    if (subject._count.timetableEntries + subject._count.exams > 0) {
+      throw new ConflictException('This subject is linked to timetable or exam records. Keep it to preserve academic history.');
+    }
+    await this.prisma.subject.delete({ where: { id } });
+    return { deleted: true, id };
   }
 
   async assignTeacher(schoolId: string, dto: AssignTeacherDto) {
