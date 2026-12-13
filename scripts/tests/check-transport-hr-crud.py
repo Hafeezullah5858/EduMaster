@@ -15,6 +15,7 @@ checks = {
     "vehicle updates validate active school route": "async updateVehicle" in service and "isActive: true" in service and "Capacity cannot be lower than current active assignments" in service,
     "transport dashboard exposes route and vehicle edit actions": "setTransportRouteEditingId(route.id)" in page and "setTransportVehicleEditingId(vehicle.id)" in page,
     "transport forms switch between create and update": "transportRouteEditingId?'/'+transportRouteEditingId:''" in page and "transportVehicleEditingId?'/'+transportVehicleEditingId:''" in page,
+    "transport assignment edit keeps the student fixed and exposes update controls": "setTransportAssignmentEditingId(item.id)" in page and "disabled={!!transportAssignmentEditingId}" in page and "Update assignment" in page,
     "employee deactivation is a school-scoped endpoint": "@Delete('employees/:id')" in hr_controller and "this.assertAdmin(u)" in hr_controller,
     "employee deactivation preserves history and writes audit": "async deactivateEmployee" in hr_service and "isActive: false" in hr_service and "hr.employee.deactivated" in hr_service,
 }
