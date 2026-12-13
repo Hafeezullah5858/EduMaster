@@ -10,7 +10,7 @@ migration = (root / 'apps/api/prisma/migrations/20261207180000_admission_applica
 checks = {
     'admissions controller requires JWT': '@UseGuards(JwtAuthGuard)' in controller,
     'only school administrators can manage admissions': "['school_admin', 'super_admin']" in controller,
-    'all admission routes require school context': controller.count('this.assertSchool(u.schoolId)') == 4,
+    'all admission routes require school context': controller.count('this.assertSchool(u.schoolId)') == 5 and '@Patch(\':id\')' in controller and 'Only pending applications can be edited' in service,
     'admission list is school scoped': "where: { schoolId, ...(normalized" in service,
     'requested class is checked within school': "id: dto.requestedClassId, schoolId" in service,
     'approval validates assigned class within school': "id: classId, schoolId" in service,
