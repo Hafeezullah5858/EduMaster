@@ -11,7 +11,7 @@ checks = {
     "attendance marking remains available to teachers": "['school_admin','teacher','super_admin']" in (root / "apps/api/src/modules/attendance/attendance.controller.ts").read_text(),
     "class listing requires school context": "this.assertSchoolContext(user.schoolId)" in (root / "apps/api/src/modules/classes/classes.controller.ts").read_text(),
     "class creation remains admin-only": "Only school administrators can manage classes" in (root / "apps/api/src/modules/classes/classes.controller.ts").read_text(),
-    "fees endpoints require school context": (root / "apps/api/src/modules/fees/fees.controller.ts").read_text().count("this.assertSchoolContext(user.schoolId)") == 4,
+    "fees endpoints require school context": (root / "apps/api/src/modules/fees/fees.controller.ts").read_text().count("this.assertSchoolContext(user.schoolId)") == 6,
     "missing school context is rejected": all("A school-scoped account is required" in (root / f"apps/api/src/modules/{m}/{m}.controller.ts").read_text() for m in ("students", "attendance", "classes", "fees")),
 }
 for label, ok in checks.items():
