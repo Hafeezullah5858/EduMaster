@@ -1,0 +1,41 @@
+name: EduMaster - Create Super Admin
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap-super-admin:
+    runs-on: ubuntu-latest
+    environment: super-admin-bootstrap
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SUPER_ADMIN_EMAIL: hafeezullah933@gmail.com
+      SUPER_ADMIN_NAME: Hafeez ullah
+      SUPER_ADMIN_PASSWORD: ${{ secrets.SUPER_ADMIN_PASSWORD }}
+    steps:
+      - name: Check required protected secrets
+        shell: bash
+        run: |
+          test -n "$DATABASE_URL" || { echo "Missing DATABASE_URL secret"; exit 1; }
+          test -n "$SUPER_ADMIN_PASSWORD" || { echo "Missing SUPER_ADMIN_PASSWORD secret"; exit 1; }
+          if [ "${#SUPER_ADMIN_PASSWORD}" -lt 12 ]; then
+            echo "SUPER_ADMIN_PASSWORD must be at least 12 characters"
+            exit 1
+          fi
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install API dependencies
+        working-directory: apps/api
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Generate Prisma Client
+        working-directory: apps/api
+        run: npx prisma generate
+      - name: Create or verify Super Admin account
+        run: npm --prefix apps/api run bootstrap:super-admin
