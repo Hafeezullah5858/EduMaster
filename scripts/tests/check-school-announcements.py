@@ -30,6 +30,9 @@ checks = {
     'classes support school-scoped edit and guarded delete API': "@Patch(':id')" in (root / 'apps/api/src/modules/classes/classes.controller.ts').read_text() and "@Delete(':id')" in (root / 'apps/api/src/modules/classes/classes.controller.ts').read_text() and 'async update(schoolId: string' in (root / 'apps/api/src/modules/classes/classes.service.ts').read_text() and 'async remove(schoolId: string' in (root / 'apps/api/src/modules/classes/classes.service.ts').read_text(),
     'class deletion is blocked when academic or student records are linked': 'if (references > 0) throw new ConflictException' in (root / 'apps/api/src/modules/classes/classes.service.ts').read_text(),
     'School Admin class list exposes edit and delete actions': 'function editClass' in page and 'function deleteClass' in page and 'Save class changes' in page,
+    'subjects expose school-scoped edit and guarded delete endpoints': "@Patch('subjects/:id')" in (root / 'apps/api/src/modules/academic-admin/academic-admin.controller.ts').read_text() and "@Delete('subjects/:id')" in (root / 'apps/api/src/modules/academic-admin/academic-admin.controller.ts').read_text() and 'async updateSubject(schoolId: string' in (root / 'apps/api/src/modules/academic-admin/academic-admin.service.ts').read_text() and 'async deleteSubject(schoolId: string' in (root / 'apps/api/src/modules/academic-admin/academic-admin.service.ts').read_text(),
+    'subject deletion is blocked when timetable or exam records are linked': 'subject._count.timetableEntries + subject._count.exams > 0' in (root / 'apps/api/src/modules/academic-admin/academic-admin.service.ts').read_text(),
+    'School Admin subject list exposes edit and delete actions': 'function editSubject' in page and 'function deleteSubject' in page and 'Save subject changes' in page,
 }
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)
