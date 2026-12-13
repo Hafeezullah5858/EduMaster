@@ -22,7 +22,23 @@ export class CreateTimetableDto {
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) endsAt!: string;
   @IsOptional() @IsString() @MaxLength(40) room?: string;
 }
-export class UpdateTimetableDto {\n  @IsOptional() @IsUUID() classId?: string;\n  @IsOptional() @IsUUID() subjectId?: string;\n  @IsOptional() @IsUUID() teacherId?: string;\n  @IsOptional() @IsInt() @Min(0) @Max(6) dayOfWeek?: number;\n  @IsOptional() @Matches(/^([01]\\d|2[0-3]):[0-5]\\d$/) startsAt?: string;\n  @IsOptional() @Matches(/^([01]\\d|2[0-3]):[0-5]\\d$/) endsAt?: string;\n  @IsOptional() @IsString() @MaxLength(40) room?: string | null;\n}\nexport class UpdateExamDto {\n  @IsOptional() @IsUUID() classId?: string;\n  @IsOptional() @IsUUID() subjectId?: string;\n  @IsOptional() @IsString() @MinLength(1) @MaxLength(120) title?: string;\n  @IsOptional() @IsDateString() examDate?: string;\n  @IsOptional() @IsNumber() @Min(0.01) totalMarks?: number;\n}\nexport class CreateExamDto {
+export class UpdateTimetableDto {
+  @IsOptional() @IsUUID() classId?: string;
+  @IsOptional() @IsUUID() subjectId?: string;
+  @IsOptional() @IsUUID() teacherId?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(6) dayOfWeek?: number;
+  @IsOptional() @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) startsAt?: string;
+  @IsOptional() @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) endsAt?: string;
+  @IsOptional() @IsString() @MaxLength(40) room?: string | null;
+}
+export class UpdateExamDto {
+  @IsOptional() @IsUUID() classId?: string;
+  @IsOptional() @IsUUID() subjectId?: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(120) title?: string;
+  @IsOptional() @IsDateString() examDate?: string;
+  @IsOptional() @IsNumber() @Min(0.01) totalMarks?: number;
+}
+export class CreateExamDto {
   @IsUUID() classId!: string;
   @IsUUID() subjectId!: string;
   @IsString() @MinLength(1) @MaxLength(120) title!: string;
