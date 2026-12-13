@@ -33,6 +33,8 @@ checks = {
     'subjects expose school-scoped edit and guarded delete endpoints': "@Patch('subjects/:id')" in (root / 'apps/api/src/modules/academic-admin/academic-admin.controller.ts').read_text() and "@Delete('subjects/:id')" in (root / 'apps/api/src/modules/academic-admin/academic-admin.controller.ts').read_text() and 'async updateSubject(schoolId: string' in (root / 'apps/api/src/modules/academic-admin/academic-admin.service.ts').read_text() and 'async deleteSubject(schoolId: string' in (root / 'apps/api/src/modules/academic-admin/academic-admin.service.ts').read_text(),
     'subject deletion is blocked when timetable or exam records are linked': 'subject._count.timetableEntries + subject._count.exams > 0' in (root / 'apps/api/src/modules/academic-admin/academic-admin.service.ts').read_text(),
     'School Admin subject list exposes edit and delete actions': 'function editSubject' in page and 'function deleteSubject' in page and 'Save subject changes' in page,
+    'admissions can only be edited while pending and remain school scoped': "@Patch(':id')" in (root / 'apps/api/src/modules/admissions/admissions.controller.ts').read_text() and 'Only pending applications can be edited' in (root / 'apps/api/src/modules/admissions/admissions.service.ts').read_text(),
+    'accounting accounts can be safely deactivated with audit history': "@Patch('accounts/:id/deactivate')" in (root / 'apps/api/src/modules/accounting/accounting.controller.ts').read_text() and "action: 'accounting.account.deactivated'" in (root / 'apps/api/src/modules/accounting/accounting.service.ts').read_text(),
 }
 for label, ok in checks.items():
     print(('PASS' if ok else 'FAIL') + ': ' + label)
