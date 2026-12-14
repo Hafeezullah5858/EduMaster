@@ -23,6 +23,10 @@ cd /app/api
 echo "Applying EduMaster database migrations..."
 npx prisma migrate deploy
 
+# Keep each Node process within a smaller heap on the 256 MB Free container.
+# This is a runtime-only limit; build and Prisma migration memory are unchanged.
+export NODE_OPTIONS="--max-old-space-size=96"
+
 echo "Starting EduMaster API on internal port 4000..."
 PORT=4000 node dist/main.js &
 API_PID=$!
