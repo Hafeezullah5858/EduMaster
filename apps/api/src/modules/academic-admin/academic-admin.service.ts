@@ -201,7 +201,7 @@ export class AcademicAdminService {
   async getSchoolProfile(schoolId: string) {
     const school = await this.prisma.school.findUnique({
       where: { id: schoolId },
-      select: { id: true, name: true, slug: true, email: true, phone: true, preferredLocale: true },
+      select: { id: true, name: true, slug: true, email: true, phone: true, preferredLocale: true, logoDataUrl: true },
     });
     if (!school) throw new NotFoundException('School profile not found');
     return school;
@@ -209,6 +209,12 @@ export class AcademicAdminService {
 
   async updateSchoolProfile(schoolId: string, dto: UpdateSchoolSettingsDto, actorUserId: string) {
     if (dto.name !== undefined && !dto.name.trim()) throw new BadRequestException('School name is required');
+    if (dto.logoDataUrl !== undefined && dto.logoDataUrl !== null) {
+      const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dto.logoDataUrl);
+      if (!match) throw new BadRequestException('Logo must be a PNG, JPG or WebP image');
+      const bytes = Buffer.from(match[2], 'base64');
+      if (!bytes.length || bytes.length > 512 * 1024) throw new BadRequestException('Logo image must be smaller than 512 KB');
+    }
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.school.findUnique({ where: { id: schoolId } });
       if (!before) throw new NotFoundException('School profile not found');
@@ -219,6 +225,7 @@ export class AcademicAdminService {
           ...(dto.email !== undefined ? { email: dto.email?.trim().toLowerCase() || null } : {}),
           ...(dto.phone !== undefined ? { phone: dto.phone?.trim() || null } : {}),
           ...(dto.preferredLocale !== undefined ? { preferredLocale: dto.preferredLocale } : {}),
+          ...(dto.logoDataUrl !== undefined ? { logoDataUrl: dto.logoDataUrl } : {}),
         },
         select: { id: true, name: true, slug: true, email: true, phone: true, preferredLocale: true },
       });
@@ -229,8 +236,8 @@ export class AcademicAdminService {
           entityType: 'school',
           entityId: schoolId,
           metadata: {
-            before: { name: before.name, email: before.email, phone: before.phone, preferredLocale: before.preferredLocale },
-            after: { name: updated.name, email: updated.email, phone: updated.phone, preferredLocale: updated.preferredLocale },
+            before: { name: before.name, email: before.email, phone: before.phone, preferredLocale: before.preferredLocale, hasLogo: !!before.logoDataUrl },
+            after: { name: updated.name, email: updated.email, phone: updated.phone, preferredLocale: updated.preferredLocale, hasLogo: !!updated.logoDataUrl },
           },
         },
       });
