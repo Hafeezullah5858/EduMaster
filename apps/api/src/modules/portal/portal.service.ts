@@ -14,10 +14,18 @@ export class PortalService {
       select: { id: true },
     });
     if (!account) throw new NotFoundException('Active portal account not found');
-    const setting = await this.prisma.platformSetting.findUnique({ where: { key: `experience.${area}` }, select: { value: true } });
-    const config = setting?.value && typeof setting.value === 'object' && !Array.isArray(setting.value) ? setting.value as Record<string, unknown> : {};
+    const [platformSetting, schoolSetting] = await Promise.all([
+      this.prisma.platformSetting.findUnique({ where: { key: `experience.${area}` }, select: { value: true } }),
+      this.prisma.platformSetting.findUnique({ where: { key: `experience.school.${schoolId}.${area}` }, select: { value: true } }),
+    ]);
+    const readConfig = (value: unknown): Record<string, unknown> =>
+      value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    const config = readConfig(platformSetting?.value);
+    const schoolConfig = readConfig(schoolSetting?.value);
     const roleKey = role.toLowerCase();
-    const items = Array.isArray(config[roleKey]) ? config[roleKey] as Record<string, unknown>[] : [];
+    const platformItems = Array.isArray(config[roleKey]) ? config[roleKey] as Record<string, unknown>[] : [];
+    const overrides = Array.isArray(schoolConfig[roleKey]) ? schoolConfig[roleKey] as Record<string, unknown>[] : [];
+    const items = overrides.length ? overrides : platformItems;
     const visible = area === 'navigation'
       ? items.filter(item => item.enabled === true && item.visible === true)
       : items.filter(item => item.enabled === true).sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
