@@ -50,5 +50,6 @@ let attempts = 0;
 '
 
 cd /app/web
-echo "Starting EduMaster website on port 3000..."
-API_SERVER_URL=http://127.0.0.1:4000 PORT=3000 npm run start
+WEB_PORT="${PORT:-3000}"
+echo "Starting EduMaster website on platform port ${WEB_PORT}..."
+API_SERVER_URL=http://127.0.0.1:4000 PORT="$WEB_PORT" npm run start -- --hostname 0.0.0.0
