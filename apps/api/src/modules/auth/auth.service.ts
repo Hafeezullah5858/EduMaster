@@ -108,7 +108,8 @@ export class AuthService {
    await tx.platformAuditLog.create({ data: { actorUserId: created.id, action: 'school_admin.invitation.accepted', entityType: 'school_admin_invitation', entityId: invitation.id, metadata: { schoolId: invitation.schoolId, email: invitation.email } } });
    return created;
   });
-  return this.issueToken(user.id, invitation.schoolId, 'school_admin');
+  const session = await this.issueToken(user.id, invitation.schoolId, 'school_admin');
+  return { ...session, email: user.email };
  }
 
  async login(dto: LoginDto, userAgent?: string, ipAddress?: string) {
