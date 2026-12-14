@@ -13,7 +13,7 @@ export class ExperienceConfigController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get(':area')
-  async getConfig(@CurrentUser() user: { role: string }, @Param('area') area: string) {
+  async getConfig(@Param('area') area: string) {
     const key = this.key(area);
     const setting = await this.prisma.platformSetting.findUnique({ where: { key } });
     return { area, value: setting?.value ?? this.defaultValue(area), configured: !!setting };
