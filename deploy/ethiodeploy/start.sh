@@ -23,9 +23,10 @@ cd /app/api
 echo "Applying EduMaster database migrations..."
 npx prisma migrate deploy
 
-# Keep each Node process within a smaller heap on the 256 MB Free container.
-# This is a runtime-only limit; build and Prisma migration memory are unchanged.
-export NODE_OPTIONS="--max-old-space-size=96"
+# The free container has 256 MB RAM. Keep the API heap smaller and reserve
+# more heap for Next.js, whose server-rendered admin page needs more headroom.
+# These runtime-only limits do not change builds, migrations, or application data.
+export NODE_OPTIONS="--max-old-space-size=80 --max-semi-space-size=4"
 
 echo "Starting EduMaster API on internal port 4000..."
 PORT=4000 node dist/main.js &
@@ -56,4 +57,7 @@ let attempts = 0;
 cd /app/web
 WEB_PORT="${PORT:-3000}"
 echo "Starting EduMaster website on platform port ${WEB_PORT}..."
-API_SERVER_URL=http://127.0.0.1:4000 PORT="$WEB_PORT" npm run start -- --hostname 0.0.0.0
+if [ -r /sys/fs/cgroup/memory.current ]; then
+  echo "Container memory before web startup: $(cat /sys/fs/cgroup/memory.current) bytes"
+fi
+API_SERVER_URL=http://127.0.0.1:4000 NODE_OPTIONS="--max-old-space-size=128 --max-semi-space-size=4" PORT="$WEB_PORT" npm run start -- --hostname 0.0.0.0
