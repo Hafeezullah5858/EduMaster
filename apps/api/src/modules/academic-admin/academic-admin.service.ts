@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto, UpdateExamDto, UpdateSubjectDto, UpdateTimetableDto } from './academic-admin.dto';
+import { AssignTeacherDto, CreateExamDto, CreateSubjectDto, CreateTimetableDto, SaveExamResultDto, UpdateExamDto, UpdateSubjectDto, UpdateTimetableDto, UpdateSchoolSettingsDto } from './academic-admin.dto';
 
 @Injectable()
 export class AcademicAdminService {
@@ -197,4 +197,45 @@ export class AcademicAdminService {
   listExams(schoolId: string) {
     return this.prisma.exam.findMany({ where: { schoolId }, orderBy: { examDate: 'desc' }, include: { schoolClass: { select: { name: true } }, subject: { select: { name: true, code: true } }, _count: { select: { results: true } } } });
   }
+
+  async getSchoolProfile(schoolId: string) {
+    const school = await this.prisma.school.findUnique({
+      where: { id: schoolId },
+      select: { id: true, name: true, slug: true, email: true, phone: true, preferredLocale: true },
+    });
+    if (!school) throw new NotFoundException('School profile not found');
+    return school;
+  }
+
+  async updateSchoolProfile(schoolId: string, dto: UpdateSchoolSettingsDto, actorUserId: string) {
+    if (dto.name !== undefined && !dto.name.trim()) throw new BadRequestException('School name is required');
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.school.findUnique({ where: { id: schoolId } });
+      if (!before) throw new NotFoundException('School profile not found');
+      const updated = await tx.school.update({
+        where: { id: schoolId },
+        data: {
+          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+          ...(dto.email !== undefined ? { email: dto.email?.trim().toLowerCase() || null } : {}),
+          ...(dto.phone !== undefined ? { phone: dto.phone?.trim() || null } : {}),
+          ...(dto.preferredLocale !== undefined ? { preferredLocale: dto.preferredLocale } : {}),
+        },
+        select: { id: true, name: true, slug: true, email: true, phone: true, preferredLocale: true },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId,
+          action: 'school.settings.updated',
+          entityType: 'school',
+          entityId: schoolId,
+          metadata: {
+            before: { name: before.name, email: before.email, phone: before.phone, preferredLocale: before.preferredLocale },
+            after: { name: updated.name, email: updated.email, phone: updated.phone, preferredLocale: updated.preferredLocale },
+          },
+        },
+      });
+      return updated;
+    });
+  }
+
 }
