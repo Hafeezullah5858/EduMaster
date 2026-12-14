@@ -6,19 +6,18 @@ if [ -z "${DATABASE_URL:-}" ]; then
   exit 1
 fi
 
+# EthioDeploy environment variables should contain the raw PostgreSQL URL,
+# without surrounding quotation marks or a DATABASE_URL= prefix.
 DATABASE_URL="$(printf '%s' "$DATABASE_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
 case "$DATABASE_URL" in
   DATABASE_URL=*) DATABASE_URL="${DATABASE_URL#DATABASE_URL=}" ;;
 esac
-case "$DATABASE_URL" in
-  "\"*\") DATABASE_URL="${DATABASE_URL#\"}"; DATABASE_URL="${DATABASE_URL%\"}" ;;
-  \'*\') DATABASE_URL="${DATABASE_URL#\'}"; DATABASE_URL="${DATABASE_URL%\'}" ;;
-esac
+export DATABASE_URL
+
 case "$DATABASE_URL" in
   postgresql://*|postgres://*) ;;
-  *) echo "DATABASE_URL must be a PostgreSQL connection URL." >&2; exit 1 ;;
+  *) echo "DATABASE_URL must be a PostgreSQL connection URL (without quotes)." >&2; exit 1 ;;
 esac
-export DATABASE_URL
 
 cd /app/api
 echo "Applying EduMaster database migrations..."
