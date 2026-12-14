@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, ForbiddenException, Get, Param, Patch, UseGuards } from '@nestjs/common';
+import { Body, ConflictException, Controller, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -13,17 +13,59 @@ export class ExperienceConfigController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get(':area')
-  async getConfig(@CurrentUser() user: { role: string }, @Param('area') area: string) {
+  async getConfig(@CurrentUser() user: { role: string }, @Param('area') area: string, @Query('schoolId') schoolId?: string) {
     this.assertSuperAdmin(user.role);
-    const key = this.key(area);
+    const key = await this.key(area, schoolId);
     const setting = await this.prisma.platformSetting.findUnique({ where: { key } });
-    return { area, value: setting?.value ?? this.defaultValue(area), configured: !!setting };
+    return { area, schoolId: schoolId ?? null, value: setting?.value ?? this.defaultValue(area), configured: !!setting };
+  }
+
+  @Get(':area/history')
+  async history(@CurrentUser() user: { role: string }, @Param('area') area: string, @Query('schoolId') schoolId?: string) {
+    this.assertSuperAdmin(user.role);
+    await this.key(area, schoolId);
+    const logs = await this.prisma.platformAuditLog.findMany({
+      where: { action: 'platform_experience_config.updated', entityType: 'platform_setting' },
+      orderBy: { createdAt: 'desc' }, take: 100,
+      select: { id: true, actorUserId: true, metadata: true, createdAt: true },
+    });
+    return { items: logs.filter(log => {
+      const meta = log.metadata as Record<string, unknown> | null;
+      return meta?.area === area && (meta?.schoolId ?? null) === (schoolId ?? null);
+    }) };
+  }
+
+  @Post(':area/restore/:auditId')
+  async restore(@CurrentUser() user: { role: string; sub: string }, @Param('area') area: string, @Param('auditId') auditId: string, @Query('schoolId') schoolId?: string) {
+    this.assertSuperAdmin(user.role);
+    const key = await this.key(area, schoolId);
+    const audit = await this.prisma.platformAuditLog.findFirst({ where: { id: auditId, action: 'platform_experience_config.updated', entityType: 'platform_setting' } });
+    const metadata = audit?.metadata as Record<string, unknown> | null;
+    if (!audit || metadata?.area !== area || (metadata?.schoolId ?? null) !== (schoolId ?? null) || metadata?.previous === null || metadata?.previous === undefined) {
+      throw new ConflictException('This configuration revision cannot be restored');
+    }
+    const value = metadata.previous as Record<string, unknown>;
+    if (area === 'navigation') this.validateNavigation(value);
+    if (area === 'dashboards') this.validateDashboards(value);
+    return this.prisma.$transaction(async tx => {
+      const previous = await tx.platformSetting.findUnique({ where: { key } });
+      const setting = await tx.platformSetting.upsert({
+        where: { key }, create: { key, value: value as Prisma.InputJsonValue, updatedByUserId: user.sub },
+        update: { value: value as Prisma.InputJsonValue, updatedByUserId: user.sub },
+      });
+      await tx.platformAuditLog.create({ data: {
+        actorUserId: user.sub, action: 'platform_experience_config.restored', entityType: 'platform_setting', entityId: setting.id,
+        metadata: { area, schoolId: schoolId ?? null, restoredFromAuditId: auditId, previous: previous?.value ?? null, current: setting.value } as Prisma.InputJsonValue,
+      }});
+      return { area, schoolId: schoolId ?? null, value: setting.value, restored: true };
+    });
   }
 
   @Patch(':area')
-  async saveConfig(@CurrentUser() user: { role: string; sub: string }, @Param('area') area: string, @Body() body: { value?: unknown }) {
+  async saveConfig(@CurrentUser() user: { role: string; sub: string }, @Param('area') area: string, @Body() body: { value?: unknown; schoolId?: string | null }) {
     this.assertSuperAdmin(user.role);
-    const key = this.key(area);
+    const schoolId = body?.schoolId || undefined;
+    const key = await this.key(area, schoolId);
     const value = body?.value;
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ConflictException('Configuration must be a JSON object');
     const serialized = JSON.stringify(value);
@@ -42,14 +84,19 @@ export class ExperienceConfigController {
         action: 'platform_experience_config.updated',
         entityType: 'platform_setting',
         entityId: setting.id,
-        metadata: { area, previous: previous?.value ?? null, current: setting.value } as Prisma.InputJsonValue,
+        metadata: { area, schoolId: schoolId ?? null, previous: previous?.value ?? null, current: setting.value } as Prisma.InputJsonValue,
       }});
-      return { area, value: setting.value, configured: true };
+      return { area, schoolId: schoolId ?? null, value: setting.value, configured: true };
     });
   }
 
-  private key(area: string): string {
+  private async key(area: string, schoolId?: string): Promise<string> {
     if (!AREAS.includes(area as Area)) throw new ConflictException('Unknown experience configuration area');
+    if (schoolId) {
+      const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { id: true } });
+      if (!school) throw new ConflictException('Selected school does not exist');
+      return `experience.school.${schoolId}.${area}`;
+    }
     return `experience.${area}`;
   }
 
