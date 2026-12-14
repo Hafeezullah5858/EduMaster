@@ -49,7 +49,10 @@ for model_match in re.finditer(r'model\s+(\w+)\s*\{(.*?)\n\}', schema, re.S):
         if len(parts) >= 2 and parts[1].rstrip('?[]') in scalar_types and parts[0] not in sql_columns:
             # User security columns are intentionally supplied by later additive migrations.
             later_user_columns = {"failedLoginAttempts", "lockedUntil", "lastLoginAt", "tokenVersion", "mfaEnabled", "mfaSecretEncrypted", "mfaPendingSecretEncrypted"}
-            if not (model_name == "User" and parts[0] in later_user_columns and re.search(r'ALTER\s+TABLE\s+"users"\s+ADD\s+COLUMN', all_sql, re.I)):
+            school_branding_columns = {"logoDataUrl"}
+            user_added_later = model_name == "User" and parts[0] in later_user_columns and re.search(r'ALTER\s+TABLE\s+"users"\s+ADD\s+COLUMN', all_sql, re.I)
+            school_added_later = model_name == "School" and parts[0] in school_branding_columns and re.search(r'ALTER\s+TABLE\s+"schools"\s+ADD\s+COLUMN\s+"logoDataUrl"', all_sql, re.I)
+            if not (user_added_later or school_added_later):
                 base_field_coverage = False
 baseline_sql = baseline.read_text() if baseline.is_file() else ""
 duplicate_model_fields = []
