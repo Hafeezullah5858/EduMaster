@@ -38,6 +38,7 @@ model School {
   email String?
   phone String?
   preferredLocale String @default("en")
+  logoDataUrl String? @db.Text
   status SchoolStatus @default(TRIAL)
   memberships SchoolMembership[]
   adminInvitations SchoolAdminInvitation[]
