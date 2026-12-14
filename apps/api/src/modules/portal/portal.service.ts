@@ -25,7 +25,8 @@ export class PortalService {
     const roleKey = role.toLowerCase();
     const platformItems = Array.isArray(config[roleKey]) ? config[roleKey] as Record<string, unknown>[] : [];
     const overrides = Array.isArray(schoolConfig[roleKey]) ? schoolConfig[roleKey] as Record<string, unknown>[] : [];
-    const items = overrides.length ? overrides : platformItems;
+    const hasSchoolOverride = Object.prototype.hasOwnProperty.call(schoolConfig, roleKey) && Array.isArray(schoolConfig[roleKey]);
+    const items = hasSchoolOverride ? overrides : platformItems;
     const visible = area === 'navigation'
       ? items.filter(item => item.enabled === true && item.visible === true)
       : items.filter(item => item.enabled === true).sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
