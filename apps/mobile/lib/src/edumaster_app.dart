@@ -274,7 +274,7 @@ class PortalHome extends StatefulWidget {
   @override State<PortalHome> createState() => _PortalHomeState();
 }
 class _PortalHomeState extends State<PortalHome> {
-  bool _loading = true; bool _localUrdu = false; bool _offline = false; String? _error; String? _syncMessage; Map<String, dynamic> _profile = {}; Map<String, dynamic> _branding = {}; Map<String, dynamic> _data = {}; List<dynamic> _notifications = []; List<dynamic> _announcements = []; int _unreadNotifications = 0; int _pendingHomeworkCount = 0; int _pendingAttendanceCount = 0;
+  bool _loading = true; bool _localUrdu = false; bool _offline = false; String? _error; String? _syncMessage; Map<String, dynamic> _profile = {}; Map<String, dynamic> _branding = {}; Map<String, dynamic> _data = {}; List<dynamic> _notifications = []; List<dynamic> _announcements = []; List<dynamic> _dashboardWidgets = []; int _unreadNotifications = 0; int _pendingHomeworkCount = 0; int _pendingAttendanceCount = 0;
   bool get ur => _localUrdu; String tr(String en, String urdu) => ur ? urdu : en;
   String get _endpoint => widget.role == 'TEACHER' ? '/portal/teacher/workspace' : widget.role == 'PARENT' ? '/portal/parent/children' : '/portal/student/overview';
   String get _title => widget.role == 'TEACHER' ? tr('Teacher workspace', 'استاد کا پورٹل') : widget.role == 'PARENT' ? tr('Parent dashboard', 'والدین کا پورٹل') : tr('Student dashboard', 'طالب علم کا پورٹل');
@@ -297,13 +297,15 @@ class _PortalHomeState extends State<PortalHome> {
           ? api.getCached('/portal/notifications')
           : Future<Map<String, dynamic>>.value({});
       final announcementsFuture = api.getListCached('/portal/announcements').catchError((_) => <String, dynamic>{'items': <dynamic>[], '_offlineCache': false});
-      final results = await Future.wait<dynamic>([profileFuture, brandingFuture, dataFuture, extraFuture, notificationsFuture, announcementsFuture]);
+      final dashboardFuture = api.get('/portal/experience-config/dashboards').catchError((_) => <String, dynamic>{'items': <dynamic>[]});
+      final results = await Future.wait<dynamic>([profileFuture, brandingFuture, dataFuture, extraFuture, notificationsFuture, announcementsFuture, dashboardFuture]);
       final profile = results[0] as Map<String, dynamic>;
       final branding = results[1] as Map<String, dynamic>;
       final data = results[2] as Map<String, dynamic>;
       final extra = results[3] as Map<String, dynamic>;
       final notificationData = results[4] as Map<String, dynamic>;
       final announcementData = results[5] as Map<String, dynamic>;
+      final dashboardData = results[6] as Map<String, dynamic>;
       final offline = profile['_offlineCache'] == true || data['_offlineCache'] == true || extra['_offlineCache'] == true || notificationData['_offlineCache'] == true || announcementData['_offlineCache'] == true;
       final pending = await api.pendingHomeworkCount();
       final pendingAttendance = await api.pendingAttendanceCount();
@@ -314,6 +316,7 @@ class _PortalHomeState extends State<PortalHome> {
         _data = {...data, if (widget.role == 'STUDENT' && extra.isNotEmpty) 'learning': extra, if (widget.role == 'TEACHER' && extra.isNotEmpty) 'teacherProfile': extra};
         _notifications = (notificationData['items'] as List?) ?? [];
         _announcements = (announcementData['items'] as List?) ?? [];
+        _dashboardWidgets = (dashboardData['items'] as List?) ?? [];
         _unreadNotifications = (notificationData['unreadCount'] as num?)?.toInt() ?? 0;
         _offline = offline;
         _pendingHomeworkCount = pending;
@@ -326,7 +329,8 @@ class _PortalHomeState extends State<PortalHome> {
       });
     } catch (e) { if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; }); }
   }
-  Future<void> _logout() async { await PortalApi().logout(); if (!mounted) return; Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => LoginScreen(forcedRole: widget.role, urdu: ur, onLanguage: widget.onLanguage)), (_) => false); }
+  bool _dashboardEnabled(String key) { if (_dashboardWidgets.isEmpty) return true; final matches = _dashboardWidgets.where((entry) => entry is Map && entry['key'] == key).toList(); return matches.isEmpty || matches.first['enabled'] != false; }
+    Future<void> _logout() async { await PortalApi().logout(); if (!mounted) return; Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => LoginScreen(forcedRole: widget.role, urdu: ur, onLanguage: widget.onLanguage)), (_) => false); }
   @override Widget build(BuildContext context) => Directionality(textDirection: ur ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
     appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [if ((_branding['logoDataUrl']?.toString() ?? '').startsWith('data:image/')) Padding(padding: const EdgeInsets.only(right: 8), child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(base64Decode(_branding['logoDataUrl'].toString().split(',').last), width: 30, height: 30, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.school_outlined, size: 24)))), Flexible(child: Text(_branding['name']?.toString().isNotEmpty == true ? _branding['name'].toString() : _title, overflow: TextOverflow.ellipsis))]), actions: [IconButton(tooltip: tr('Refresh and sync pending work', 'تازہ کریں اور زیرِ التوا کام جمع کریں'), onPressed: _load, icon: Icon((_pendingHomeworkCount > 0 || _pendingAttendanceCount > 0) ? Icons.cloud_sync_outlined : Icons.refresh)), PopupMenuButton<String>(onSelected: (v) { if (v == 'logout') _logout(); if (v == 'language') setState(() => _localUrdu = !_localUrdu); }, itemBuilder: (_) => [PopupMenuItem(value: 'language', child: Text(tr('اردو / English', 'English / اردو'))), PopupMenuItem(value: 'logout', child: Text(tr('Sign out', 'لاگ آؤٹ')))])]),
     body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorView(message: _error!, retry: _load) : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -335,11 +339,11 @@ class _PortalHomeState extends State<PortalHome> {
       if (_pendingHomeworkCount > 0) _Notice(text: tr('$_pendingHomeworkCount homework submission(s) are waiting to sync.', '$_pendingHomeworkCount ہوم ورک جواب انٹرنیٹ ملنے پر جمع ہوں گے۔')),
       if (_pendingAttendanceCount > 0) _Notice(text: tr('$_pendingAttendanceCount attendance record(s) are waiting to sync.', '$_pendingAttendanceCount حاضری کے ریکارڈ انٹرنیٹ ملنے پر محفوظ ہوں گے۔')),
       if (_syncMessage != null) _Notice(text: _syncMessage!),
-      if (_announcements.isNotEmpty) _announcementsContent(),
-      if (widget.role == 'STUDENT' || widget.role == 'PARENT' || widget.role == 'TEACHER') _notificationsContent(),
-      if (widget.role == 'STUDENT') _studentContent(),
-      if (widget.role == 'TEACHER') _teacherContent(),
-      if (widget.role == 'PARENT') _parentContent(),
+      if (_announcements.isNotEmpty && _dashboardEnabled('announcements')) _announcementsContent(),
+      if ((widget.role == 'STUDENT' || widget.role == 'PARENT' || widget.role == 'TEACHER') && _dashboardEnabled('notifications')) _notificationsContent(),
+      if (widget.role == 'STUDENT' && _dashboardEnabled('student_overview')) _studentContent(),
+      if (widget.role == 'TEACHER' && _dashboardEnabled('teacher_workspace')) _teacherContent(),
+      if (widget.role == 'PARENT' && _dashboardEnabled('parent_children')) _parentContent(),
       const SizedBox(height: 24), Center(child: Text('EduMaster · ${tr('School & College Management', 'اسکول اور کالج مینجمنٹ')}', style: const TextStyle(color: Colors.black45))),
     ]))));
   Widget _announcementsContent() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
