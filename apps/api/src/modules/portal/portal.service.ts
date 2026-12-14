@@ -6,6 +6,20 @@ export class PortalService {
   constructor(private readonly prisma: PrismaService) {}
 
 
+  async schoolBranding(accountId: string, schoolId: string, role: string) {
+    const account = await this.prisma.portalAccount.findFirst({
+      where: { id: accountId, schoolId, role: role.toUpperCase() as 'STUDENT' | 'TEACHER' | 'PARENT', isActive: true, revokedAt: null },
+      select: { id: true },
+    });
+    if (!account) throw new NotFoundException('Active portal account not found');
+    const school = await this.prisma.school.findFirst({
+      where: { id: schoolId },
+      select: { name: true, logoDataUrl: true, preferredLocale: true },
+    });
+    if (!school) throw new NotFoundException('School not found');
+    return school;
+  }
+
   async notifications(accountId: string, schoolId: string, unreadOnly = false) {
     const account = await this.prisma.portalAccount.findFirst({
       where: { id: accountId, schoolId, isActive: true, revokedAt: null },
