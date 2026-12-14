@@ -274,7 +274,7 @@ class PortalHome extends StatefulWidget {
   @override State<PortalHome> createState() => _PortalHomeState();
 }
 class _PortalHomeState extends State<PortalHome> {
-  bool _loading = true; bool _localUrdu = false; bool _offline = false; String? _error; String? _syncMessage; Map<String, dynamic> _profile = {}; Map<String, dynamic> _data = {}; List<dynamic> _notifications = []; List<dynamic> _announcements = []; int _unreadNotifications = 0; int _pendingHomeworkCount = 0; int _pendingAttendanceCount = 0;
+  bool _loading = true; bool _localUrdu = false; bool _offline = false; String? _error; String? _syncMessage; Map<String, dynamic> _profile = {}; Map<String, dynamic> _branding = {}; Map<String, dynamic> _data = {}; List<dynamic> _notifications = []; List<dynamic> _announcements = []; int _unreadNotifications = 0; int _pendingHomeworkCount = 0; int _pendingAttendanceCount = 0;
   bool get ur => _localUrdu; String tr(String en, String urdu) => ur ? urdu : en;
   String get _endpoint => widget.role == 'TEACHER' ? '/portal/teacher/workspace' : widget.role == 'PARENT' ? '/portal/parent/children' : '/portal/student/overview';
   String get _title => widget.role == 'TEACHER' ? tr('Teacher workspace', 'استاد کا پورٹل') : widget.role == 'PARENT' ? tr('Parent dashboard', 'والدین کا پورٹل') : tr('Student dashboard', 'طالب علم کا پورٹل');
@@ -286,6 +286,7 @@ class _PortalHomeState extends State<PortalHome> {
       final syncedHomework = widget.role == 'STUDENT' ? await api.syncPendingHomework() : 0;
       final syncedAttendance = widget.role == 'TEACHER' ? await api.syncPendingAttendance() : 0;
       final profileFuture = api.getCached('/portal/me');
+      final brandingFuture = api.getCached('/portal/school-branding');
       final dataFuture = api.getCached(_endpoint);
       final extraFuture = widget.role == 'STUDENT'
           ? api.getCached('/portal/student/learning')
@@ -296,18 +297,20 @@ class _PortalHomeState extends State<PortalHome> {
           ? api.getCached('/portal/notifications')
           : Future<Map<String, dynamic>>.value({});
       final announcementsFuture = api.getListCached('/portal/announcements').catchError((_) => <String, dynamic>{'items': <dynamic>[], '_offlineCache': false});
-      final results = await Future.wait<dynamic>([profileFuture, dataFuture, extraFuture, notificationsFuture, announcementsFuture]);
+      final results = await Future.wait<dynamic>([profileFuture, brandingFuture, dataFuture, extraFuture, notificationsFuture, announcementsFuture]);
       final profile = results[0] as Map<String, dynamic>;
-      final data = results[1] as Map<String, dynamic>;
-      final extra = results[2] as Map<String, dynamic>;
-      final notificationData = results[3] as Map<String, dynamic>;
-      final announcementData = results[4] as Map<String, dynamic>;
+      final branding = results[1] as Map<String, dynamic>;
+      final data = results[2] as Map<String, dynamic>;
+      final extra = results[3] as Map<String, dynamic>;
+      final notificationData = results[4] as Map<String, dynamic>;
+      final announcementData = results[5] as Map<String, dynamic>;
       final offline = profile['_offlineCache'] == true || data['_offlineCache'] == true || extra['_offlineCache'] == true || notificationData['_offlineCache'] == true || announcementData['_offlineCache'] == true;
       final pending = await api.pendingHomeworkCount();
       final pendingAttendance = await api.pendingAttendanceCount();
       if (!mounted) return;
       setState(() {
         _profile = profile;
+        _branding = branding;
         _data = {...data, if (widget.role == 'STUDENT' && extra.isNotEmpty) 'learning': extra, if (widget.role == 'TEACHER' && extra.isNotEmpty) 'teacherProfile': extra};
         _notifications = (notificationData['items'] as List?) ?? [];
         _announcements = (announcementData['items'] as List?) ?? [];
@@ -325,7 +328,7 @@ class _PortalHomeState extends State<PortalHome> {
   }
   Future<void> _logout() async { await PortalApi().logout(); if (!mounted) return; Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => LoginScreen(forcedRole: widget.role, urdu: ur, onLanguage: widget.onLanguage)), (_) => false); }
   @override Widget build(BuildContext context) => Directionality(textDirection: ur ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
-    appBar: AppBar(title: Text(_title), actions: [IconButton(tooltip: tr('Refresh and sync pending work', 'تازہ کریں اور زیرِ التوا کام جمع کریں'), onPressed: _load, icon: Icon((_pendingHomeworkCount > 0 || _pendingAttendanceCount > 0) ? Icons.cloud_sync_outlined : Icons.refresh)), PopupMenuButton<String>(onSelected: (v) { if (v == 'logout') _logout(); if (v == 'language') setState(() => _localUrdu = !_localUrdu); }, itemBuilder: (_) => [PopupMenuItem(value: 'language', child: Text(tr('اردو / English', 'English / اردو'))), PopupMenuItem(value: 'logout', child: Text(tr('Sign out', 'لاگ آؤٹ')))])]),
+    appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [if ((_branding['logoDataUrl']?.toString() ?? '').startsWith('data:image/')) Padding(padding: const EdgeInsets.only(right: 8), child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(base64Decode(_branding['logoDataUrl'].toString().split(',').last), width: 30, height: 30, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.school_outlined, size: 24)))), Flexible(child: Text(_branding['name']?.toString().isNotEmpty == true ? _branding['name'].toString() : _title, overflow: TextOverflow.ellipsis))]), actions: [IconButton(tooltip: tr('Refresh and sync pending work', 'تازہ کریں اور زیرِ التوا کام جمع کریں'), onPressed: _load, icon: Icon((_pendingHomeworkCount > 0 || _pendingAttendanceCount > 0) ? Icons.cloud_sync_outlined : Icons.refresh)), PopupMenuButton<String>(onSelected: (v) { if (v == 'logout') _logout(); if (v == 'language') setState(() => _localUrdu = !_localUrdu); }, itemBuilder: (_) => [PopupMenuItem(value: 'language', child: Text(tr('اردو / English', 'English / اردو'))), PopupMenuItem(value: 'logout', child: Text(tr('Sign out', 'لاگ آؤٹ')))])]),
     body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _ErrorView(message: _error!, retry: _load) : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
       _WelcomeCard(name: (_profile['displayName'] ?? tr('Welcome', 'خوش آمدید')).toString(), role: widget.role), const SizedBox(height: 16),
       if (_offline) _Notice(text: tr('Offline mode: showing your securely cached data. Reconnect and tap refresh to sync.', 'آف لائن موڈ: محفوظ شدہ معلومات دکھائی جا رہی ہیں۔ انٹرنیٹ بحال ہونے پر ریفریش کریں۔')),
