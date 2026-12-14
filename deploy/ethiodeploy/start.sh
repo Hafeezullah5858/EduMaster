@@ -6,13 +6,12 @@ if [ -z "${DATABASE_URL:-}" ]; then
   exit 1
 fi
 
+# Accept the connection URL as a plain runtime environment value.
+# Do not attempt shell quote parsing here: EthioDeploy already supplies env values
+# without surrounding quotes, and malformed case patterns can prevent startup.
 DATABASE_URL="$(printf '%s' "$DATABASE_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
 case "$DATABASE_URL" in
   DATABASE_URL=*) DATABASE_URL="${DATABASE_URL#DATABASE_URL=}" ;;
-esac
-case "$DATABASE_URL" in
-  "\"*\") DATABASE_URL="${DATABASE_URL#\"}"; DATABASE_URL="${DATABASE_URL%\"}" ;;
-  \'*\') DATABASE_URL="${DATABASE_URL#\'}"; DATABASE_URL="${DATABASE_URL%\'}" ;;
 esac
 case "$DATABASE_URL" in
   postgresql://*|postgres://*) ;;
