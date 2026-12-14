@@ -48,6 +48,8 @@ export class PortalController {
     return this.schoolAnnouncements.portalFeed(user.sub, user.schoolId, user.role);
   }
 
+  @Get('experience-config/:area') experienceConfig(@CurrentUser() user: PortalUser, @Param('area') area: string) { return this.portal.experienceConfig(user.sub, user.schoolId, user.role, area); }
+
   @Get('school-branding') schoolBranding(@CurrentUser() user: PortalUser) { return this.portal.schoolBranding(user.sub, user.schoolId, user.role); }
 
   @Get('me') me(@CurrentUser() user: PortalUser) { return this.portal.me(user.sub, user.schoolId, user.role); }
