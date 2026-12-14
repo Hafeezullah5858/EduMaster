@@ -14,7 +14,6 @@ export class ExperienceConfigController {
 
   @Get(':area')
   async getConfig(@CurrentUser() user: { role: string }, @Param('area') area: string) {
-    this.assertSuperAdmin(user.role);
     const key = this.key(area);
     const setting = await this.prisma.platformSetting.findUnique({ where: { key } });
     return { area, value: setting?.value ?? this.defaultValue(area), configured: !!setting };
