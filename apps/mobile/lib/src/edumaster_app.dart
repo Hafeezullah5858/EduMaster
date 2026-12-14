@@ -336,7 +336,7 @@ class _PortalHomeState extends State<PortalHome> {
       if (_pendingAttendanceCount > 0) _Notice(text: tr('$_pendingAttendanceCount attendance record(s) are waiting to sync.', '$_pendingAttendanceCount حاضری کے ریکارڈ انٹرنیٹ ملنے پر محفوظ ہوں گے۔')),
       if (_syncMessage != null) _Notice(text: _syncMessage!),
       if (_announcements.isNotEmpty) _announcementsContent(),
-      if (widget.role == 'STUDENT' || widget.role == 'PARENT') _notificationsContent(),
+      if (widget.role == 'STUDENT' || widget.role == 'PARENT' || widget.role == 'TEACHER') _notificationsContent(),
       if (widget.role == 'STUDENT') _studentContent(),
       if (widget.role == 'TEACHER') _teacherContent(),
       if (widget.role == 'PARENT') _parentContent(),
