@@ -15,8 +15,12 @@ esac
 export DATABASE_URL
 
 case "$DATABASE_URL" in
-  postgresql://*|postgres://*) ;;
-  *) echo "DATABASE_URL must be a PostgreSQL connection URL (without quotes)." >&2; exit 1 ;;
+  postgres://*) ;;
+  postgresql://*) ;;
+  *)
+    echo "DATABASE_URL must be a PostgreSQL connection URL (without quotes)." >&2
+    exit 1
+    ;;
 esac
 
 # Start the public web server first. EthioDeploy allows only 30 seconds for
