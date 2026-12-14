@@ -6,6 +6,24 @@ export class PortalService {
   constructor(private readonly prisma: PrismaService) {}
 
 
+  async experienceConfig(accountId: string, schoolId: string, role: string, area: string) {
+    if (!['navigation', 'dashboards'].includes(area)) throw new NotFoundException('Experience configuration not found');
+    const normalizedRole = role.toUpperCase() as 'STUDENT' | 'TEACHER' | 'PARENT';
+    const account = await this.prisma.portalAccount.findFirst({
+      where: { id: accountId, schoolId, role: normalizedRole, isActive: true, revokedAt: null },
+      select: { id: true },
+    });
+    if (!account) throw new NotFoundException('Active portal account not found');
+    const setting = await this.prisma.platformSetting.findUnique({ where: { key: `experience.${area}` }, select: { value: true } });
+    const config = setting?.value && typeof setting.value === 'object' && !Array.isArray(setting.value) ? setting.value as Record<string, unknown> : {};
+    const roleKey = role.toLowerCase();
+    const items = Array.isArray(config[roleKey]) ? config[roleKey] as Record<string, unknown>[] : [];
+    const visible = area === 'navigation'
+      ? items.filter(item => item.enabled === true && item.visible === true)
+      : items.filter(item => item.enabled === true).sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
+    return { area, items: visible };
+  }
+
   async schoolBranding(accountId: string, schoolId: string, role: string) {
     const account = await this.prisma.portalAccount.findFirst({
       where: { id: accountId, schoolId, role: role.toUpperCase() as 'STUDENT' | 'TEACHER' | 'PARENT', isActive: true, revokedAt: null },
