@@ -227,7 +227,7 @@ export class AcademicAdminService {
           ...(dto.preferredLocale !== undefined ? { preferredLocale: dto.preferredLocale } : {}),
           ...(dto.logoDataUrl !== undefined ? { logoDataUrl: dto.logoDataUrl } : {}),
         },
-        select: { id: true, name: true, slug: true, email: true, phone: true, preferredLocale: true },
+        select: { id: true, name: true, slug: true, email: true, phone: true, preferredLocale: true, logoDataUrl: true },
       });
       await tx.platformAuditLog.create({
         data: {
