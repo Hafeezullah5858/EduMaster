@@ -51,3 +51,10 @@ export class SaveExamResultDto {
   @IsNumber() @Min(0) obtainedMarks!: number;
   @IsOptional() @IsString() @MaxLength(500) remarks?: string;
 }
+
+export class UpdateSchoolSettingsDto {
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(160) name?: string;
+  @IsOptional() @IsString() @MaxLength(180) email?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) phone?: string | null;
+  @IsOptional() @IsString() @Matches(/^(en|ur)$/) preferredLocale?: string;
+}
