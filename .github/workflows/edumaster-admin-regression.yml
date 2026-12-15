@@ -149,17 +149,17 @@ jobs:
       - name: Build Teacher debug APK
         working-directory: apps/mobile
         run: |
-          flutter build apk --debug --flavor teacher -t lib/main_teacher.dart
+          flutter build apk --debug --flavor teacher -t lib/main_teacher.dart --dart-define=API_BASE_URL=https://edumaster.ethiodeploy.app/api/v1
           cp build/app/outputs/flutter-apk/app-teacher-debug.apk /tmp/edumaster-teacher-debug.apk
       - name: Build Student debug APK
         working-directory: apps/mobile
         run: |
-          flutter build apk --debug --flavor student -t lib/main_student.dart
+          flutter build apk --debug --flavor student -t lib/main_student.dart --dart-define=API_BASE_URL=https://edumaster.ethiodeploy.app/api/v1
           cp build/app/outputs/flutter-apk/app-student-debug.apk /tmp/edumaster-student-debug.apk
       - name: Build Parent debug APK
         working-directory: apps/mobile
         run: |
-          flutter build apk --debug --flavor parent -t lib/main_parent.dart
+          flutter build apk --debug --flavor parent -t lib/main_parent.dart --dart-define=API_BASE_URL=https://edumaster.ethiodeploy.app/api/v1
           cp build/app/outputs/flutter-apk/app-parent-debug.apk /tmp/edumaster-parent-debug.apk
       - name: Upload Android debug APKs
         uses: actions/upload-artifact@v4
